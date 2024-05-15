@@ -14,9 +14,11 @@ import requests #Import the Request module, to allow the script to carry out net
 import json #Allow the script ot work with JSON
 
 
-
 #https://listenapi.planetradio.co.uk/api9.2/initweb/hit
 #https://listenapi.planetradio.co.uk/api9.2/stations/GB?premium=1
+#Kiss FM Recently played
+#    https://listenapi.planetradio.co.uk/api9.2/events/ki1/2024-05-15%2012:56:30/100
+#    https://listenapi.planetradio.co.uk/api9.2/initweb/ki1
 
 
 
