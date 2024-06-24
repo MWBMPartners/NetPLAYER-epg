@@ -22,6 +22,9 @@ import json #Allow the script ot work with JSON
 #    https://listenapi.planetradio.co.uk/api9.2/events/ki1/2024-05-15%2012:56:30/100
 #    https://listenapi.planetradio.co.uk/api9.2/initweb/ki1
 
+#Bauer Podcasts
+#    https://listenapi.planetradio.co.uk/api9.2/podcastchannelsregion/GB
+
 
 
 def getInfoShowsURL(BauerCode=None, userPremium: bool=False):
