@@ -15,9 +15,9 @@ import json #Allow the script ot work with JSON
 
 
 #GENERIC
-#    #https://listenapi.planetradio.co.uk/api9.2/initweb/hit
-#    #https://listenapi.planetradio.co.uk/api9.2/stations/GB?premium=1
-#    #https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/GB?premium=1
+#    https://listenapi.planetradio.co.uk/api9.2/initweb/hit
+#    https://listenapi.planetradio.co.uk/api9.2/stations/GB?premium=1
+#    https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/GB?premium=1
 #Kiss FM Recently played
 #    https://listenapi.planetradio.co.uk/api9.2/events/ki1/2024-05-15%2012:56:30/100
 #    https://listenapi.planetradio.co.uk/api9.2/initweb/ki1
@@ -37,6 +37,14 @@ def getInfoShowsURL(BauerCode=None, userPremium: bool=False):
         urlInfoShows = None
             
     return urlInfoShows
+
+def getPodcastMetaURL(CountryCode="GB", userPremium: bool=False):
+    if BauerCode is not None:
+        urlPodcastMeta = "https://listenapi.planetradio.co.uk/api9.2/podcastchannelsregion/" + BauerCode
+    else:
+        urlPodcastMeta = None
+            
+    return urlPodcastMeta
 
 def getInfoNowPlayingURL(StationCode=None, CountryCode="GB", userPremium: bool=False):
     if StationCode is not None:
