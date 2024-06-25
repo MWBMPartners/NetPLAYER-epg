@@ -1,1 +1,14 @@
+#Processing of Radio Player metadata
 
+#https://chat.openai.com/share/c43d77ed-aed3-419e-9d57-92bca4a6e29f
+
+#Console API Mappings
+#   https://mapi.radioplayer.cloud/mappings/console-api-mappings.json
+
+#Channel Info
+#  https://mapi-prod.radioplayer.co.uk/api/uk/public/service/<RadioPlayerID>
+#
+#    EXAMPLES
+#      Capital UK - https://mapi-prod.radioplayer.co.uk/api/uk/public/service/274
+#      Kiss UK - https://mapi-prod.radioplayer.co.uk/api/uk/public/service/550
+#      Absolute Radio - https://mapi-prod.radioplayer.co.uk/api/uk/public/service/100
