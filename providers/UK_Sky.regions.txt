@@ -1,0 +1,36 @@
+Sky UK Region Codes/Mapping							
+							
+Region Code	Region Name	Primary TX	BBC Region	ITV Region	Channel 4 Region	Channel 5 Region	Sky Sports Region
+1	London	Crystal Palace	London	London			
+2	Anglia - East	Sudbury	East - E	Anglia - West			
+3	West Midlands	Sutton Coldfield	West Midlands	Central			
+4	West	Mendip	West	West			
+5	South	Rowridge	South	Meridian			
+6	West Country		South West	Westcountrie			
+7	North West	Winter Hill	North West	Granada			
+8	Yorkshire	Emley Moor	Yorkshire	West Yorkshire			
+9	South	Hannington	South	Meridian			
+10	South East	Heathfield & Hastings	South East	Meridian - East			
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
+							
