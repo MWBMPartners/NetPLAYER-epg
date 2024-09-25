@@ -31,14 +31,14 @@ import json #Allow the script ot work with JSON
 #    Bauer Podcasts
 #        https://listenapi.planetradio.co.uk/api9.2/podcastchannelsregion/GB
 
-
+strMetaBaseURL = "https://listenapi.planetradio.co.uk/api9.2"
 
 def getInfoShowsURL(BauerCode=None, userPremium: bool=False):
     if BauerCode is not None:
         if userPremium is False:
-            urlInfoShows = "https://listenapi.planetradio.co.uk/api9.2/shows?BrandCode=" + BauerCode + "&premium=1&premium_user=1"
+            urlInfoShows = strMetaBaseURL + "/shows?BrandCode=" + BauerCode + "&premium=1&premium_user=1"
         else:
-            urlInfoShows = "https://listenapi.planetradio.co.uk/api9.2/shows?BrandCode=" + BauerCode + "&premium=0&premium_user=0"
+            urlInfoShows = strMetaBaseURL + "/shows?BrandCode=" + BauerCode + "&premium=0&premium_user=0"
     else:
         urlInfoShows = None
             
@@ -46,7 +46,7 @@ def getInfoShowsURL(BauerCode=None, userPremium: bool=False):
 
 def getPodcastMetaURL(CountryCode="GB", userPremium: bool=False):
     if BauerCode is not None:
-        urlPodcastMeta = "https://listenapi.planetradio.co.uk/api9.2/podcastchannelsregion/" + BauerCode
+        urlPodcastMeta = strMetaBaseURL + "/podcastchannelsregion/" + BauerCode
     else:
         urlPodcastMeta = None
             
@@ -56,25 +56,25 @@ def getInfoNowPlayingURL(StationCode=None, CountryCode="GB", userPremium: bool=F
     if StationCode is not None:
         if CountryCode is not None:
             if userPremium is True:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/" + CountryCode + "?StationCode%5B%5D=" + StationCode + "&premium=1&premium_user=1"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/" + CountryCode + "?StationCode%5B%5D=" + StationCode + "&premium=1&premium_user=1"
             else:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/" + CountryCode + "?StationCode%5B%5D=" + StationCode + "&premium=0&premium_user=0"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/" + CountryCode + "?StationCode%5B%5D=" + StationCode + "&premium=0&premium_user=0"
         else:
             if userPremium is True:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/?StationCode%5B%5D=" + StationCode + "&premium=1&premium_user=1"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/?StationCode%5B%5D=" + StationCode + "&premium=1&premium_user=1"
             else:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/?StationCode%5B%5D=" + StationCode + "&premium=0&premium_user=0"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/?StationCode%5B%5D=" + StationCode + "&premium=0&premium_user=0"
     else:
         if CountryCode is not None:
             if userPremium is True:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/" + CountryCode + "?premium=1&premium_user=1"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/" + CountryCode + "?premium=1&premium_user=1"
             else:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/" + CountryCode + "?premium=0&premium_user=0"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/" + CountryCode + "?premium=0&premium_user=0"
         else:
             if userPremium is True:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/?premium=1&premium_user=1"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/?premium=1&premium_user=1"
             else:
-                urlInfoNowPlaying = "https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/?premium=0&premium_user=0"
+                urlInfoNowPlaying = strMetaBaseURL + "/stations_nowplaying/?premium=0&premium_user=0"
 
     return urlInfoNowPlaying
 
