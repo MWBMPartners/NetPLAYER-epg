@@ -13,17 +13,23 @@ import mysql.connector #Import MySQL/MariaDB connectivity
 import requests #Import the Request module, to allow the script to carry out network request tasks
 import json #Allow the script ot work with JSON
 
+#All URLs below must be URL encoded when used
+#    GENERIC
+#        https://listenapi.planetradio.co.uk/api9.2/initweb/hit
+#        https://listenapi.planetradio.co.uk/api9.2/stations/GB?premium=1
+#        https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/GB?premium=1
+#        https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/GB?StationCode%5B%5D=hrl&premium=1
 
-#GENERIC
-#    https://listenapi.planetradio.co.uk/api9.2/initweb/hit
-#    https://listenapi.planetradio.co.uk/api9.2/stations/GB?premium=1
-#    https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/GB?premium=1
-#Kiss FM Recently played
-#    https://listenapi.planetradio.co.uk/api9.2/events/ki1/2024-05-15%2012:56:30/100
-#    https://listenapi.planetradio.co.uk/api9.2/initweb/ki1
+#    Kiss FM Recently played
+#        https://listenapi.planetradio.co.uk/api9.2/events/ki1/2024-05-15%2012:56:30/100
+#        https://listenapi.planetradio.co.uk/api9.2/initweb/ki1
 
-#Bauer Podcasts
-#    https://listenapi.planetradio.co.uk/api9.2/podcastchannelsregion/GB
+#    Hits Radio
+#        London
+#            https://listenapi.planetradio.co.uk/api9.2/stations_nowplaying/GB?StationCode%5B%5D=hrl&premium=1
+
+#    Bauer Podcasts
+#        https://listenapi.planetradio.co.uk/api9.2/podcastchannelsregion/GB
 
 
 
