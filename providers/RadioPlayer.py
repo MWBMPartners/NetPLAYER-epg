@@ -12,3 +12,7 @@
 #      Capital UK - https://mapi-prod.radioplayer.co.uk/api/uk/public/service/274
 #      Kiss UK - https://mapi-prod.radioplayer.co.uk/api/uk/public/service/550
 #      Absolute Radio - https://mapi-prod.radioplayer.co.uk/api/uk/public/service/100
+#
+# https://core-search.radioplayer.cloud/826/qp/v4/events/?rpId=1021&callback=cb_events
+# https://core-search.radioplayer.cloud/826/qp/v4/schedule?rpId=1021&callback=cb_schedule
+# https://cm.radioplayer.cloud/826/init/1021?_=51059347074553&callback=jsonp_1738740785767_32320
