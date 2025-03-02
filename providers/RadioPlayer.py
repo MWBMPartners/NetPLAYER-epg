@@ -1,6 +1,7 @@
 #Processing of Radio Player metadata
 
 #https://chat.openai.com/share/c43d77ed-aed3-419e-9d57-92bca4a6e29f
+#https://developers.radioplayer.org/api-reference/#overview
 
 #Console API Mappings
 #   https://mapi.radioplayer.cloud/mappings/console-api-mappings.json
