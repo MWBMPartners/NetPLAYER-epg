@@ -1,6 +1,6 @@
 # HANDOFF — pyEPG (read this first in any new session)
 
-**Last updated:** 2026-09-23 ~21:45 UTC
+**Last updated:** 2026-09-23 ~22:00 UTC
 **Working branch:** `claude/great-gauss-xebwvy` (everything goes here; one PR into `alpha` later — see rules)
 **Main AI tool for this project:** Claude Code. Reviewer: Codex (via the `dev-team` plugin).
 
@@ -58,12 +58,12 @@
 | 8 | Open a GitHub issue for each known bug | Done — #1 to #6 (owner asked) |
 | 9 | Fix bugs #1–#6 | Done — commit `a11b727`, tested, independent Opus review clean, issues updated |
 | 10 | Codex review of the bug fixes (rule R5) | **Waiting** — Codex not available in cloud container; do at the 00:08 review. Fix anything it finds, re-review until clean |
-| 11 | Issue #7 follow-ups (Freely postcode lookup, number check, Bauer premium setting) | Not started — item 3 needs an owner decision |
+| 11 | Issue #7 item 3: Bauer premium setting was the wrong way round (owner: "a mistake") | Done — fixed |
+| 12 | Issue #7 items 1–2 (Freely postcode lookup, stricter number check) | Not started |
+| 13 | Create `alpha` from `main`; one PR from this branch → `alpha`; watch checks; merge when green | In progress |
+| 14 | Close issues #1–#6 once the PR is merged (owner said close them) | Waiting on merge |
 
 ## 5. Open questions for the owner
-- Issue #7 item 3: in `BauerRadio.getInfoShowsURL`, is it intended that `userPremium=False` sends `premium=1`?
-- Close issues #1–#6 now, or leave them open until the fixes reach `alpha`? (Currently left open.)
-- Should an `alpha` branch be created now (copied from `main`), or will you create it?
 - Is the `dev-team` plugin / Codex available in your cloud environment? It is listed as enabled in
   `.claude/settings.json`, but was not installed in this cloud container, and the `codex` command was not found.
 

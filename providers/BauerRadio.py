@@ -34,7 +34,7 @@ strMetaBaseURL = "https://listenapi.planetradio.co.uk/api9.2"
 
 def getInfoShowsURL(BauerCode=None, userPremium: bool=False):
     if BauerCode is not None:
-        if userPremium is False:
+        if userPremium is True:
             urlInfoShows = strMetaBaseURL + "/shows?BrandCode=" + BauerCode + "&premium=1&premium_user=1"
         else:
             urlInfoShows = strMetaBaseURL + "/shows?BrandCode=" + BauerCode + "&premium=0&premium_user=0"

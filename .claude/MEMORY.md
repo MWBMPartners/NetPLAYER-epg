@@ -2,6 +2,10 @@
 
 Newest first. Record decisions, owner preferences and anything a future session must not forget.
 
+## 2026-09-23 ~22:00 UTC — Owner decisions
+- Bauer premium flag being reversed was a mistake → fixed (`userPremium=True` now sends premium=1).
+- Owner asked for the single PR into `alpha` (created from `main` as it didn't exist), to be merged once checks are green, then close #1–#6.
+
 ## 2026-09-23 ~21:45 UTC — Bugs #1–#6 fixed
 - Owner said fix the bugs now. Fixed in commit a11b727; program runs end to end. Tested timestamps (BST/GMT, both timezone modules).
 - Codex unavailable in cloud → independent Opus review used instead (no issues). Codex review still owed.

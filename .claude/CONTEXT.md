@@ -31,7 +31,6 @@ Early-stage: mostly research notes (source web addresses) plus a small amount of
 ## Still open (issue #7)
 - Freely postcode → network ID lookup not built (`getNetworkID` returns None for postcodes).
 - `funcGlobal.getDataType` accepts decimals/True as numbers.
-- Bauer `getInfoShowsURL` premium flag may be the wrong way round — owner to confirm.
 
 ## How to run
 `pip install -r requirements.txt` then `python main.py --provider BauerRadio --providerchannelid ki1`.
@@ -40,5 +39,5 @@ Providers are loaded file-by-file from `providers/`; they import shared helpers 
 Source files use Windows (CRLF) line endings — keep them that way when editing.
 
 ## Branches
-- `main` — default branch. `alpha` — target for the eventual single PR (does not exist yet).
+- `main` — default branch. `alpha` — created from `main` 2026-09-23; target for the single PR.
 - Working branch: `claude/great-gauss-xebwvy`.
