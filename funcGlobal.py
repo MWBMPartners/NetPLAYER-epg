@@ -72,10 +72,16 @@ def getUNIXTimestamp(strTimezone="Europe/London", useDate=None, useTime=None):
 
 #Check Variable datatype - https://chat.openai.com/share/c9a24c8a-ea76-4980-b8a8-2807b12b1a70
 def getDataType(variable):
-    if isinstance(variable, int) or isinstance(variable, float):
+    #Only whole numbers count as "Numeric" (e.g. 64865 or "64865"). True/False and decimals are "Unknown",
+    #so they can't end up in a web address as an ID (e.g. "nid=True" or "nid=64865.0")
+    if isinstance(variable, bool):
+        return "Unknown"
+    elif isinstance(variable, int):
         return "Numeric"
     elif isinstance(variable, str):
-        if variable.isdigit():
+        #Plain 0-9 only (isdigit alone also accepts non-0-9 digit characters (e.g. superscripts) that int() can't read)
+        strippedVariable = variable.strip()
+        if strippedVariable != "" and all(char in "0123456789" for char in strippedVariable):
             return "Numeric"
         else:
             return "String"

@@ -24,14 +24,52 @@ defaultNetworkID = 64865
 
 #Determine Freely Network ID from UK Postcode
 #Get Freely Network ID from Postcode: https://www.freely.co.uk/api/get-network-id?postcode=CB6%203LW
+urlGetNetworkID = "https://www.freely.co.uk/api/get-network-id"
+
+#Names the network ID may be stored under in Freely's reply (compared ignoring case, "_" and "-")
+networkIDKeys = ("nid", "networkid", "network")
+
+def findNetworkID(data):
+    #NOTE: Freely's reply format is not documented and has not yet been checked against the live site
+    #(see GitHub issue #7). This accepts either a bare number, or JSON with the ID under one of networkIDKeys
+    #(searched at any depth). Anything else gives None rather than a guess.
+    if funcGlobal.getDataType(data) == "Numeric":
+        return int(data)
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if str(key).lower().replace("_", "").replace("-", "") in networkIDKeys and funcGlobal.getDataType(value) == "Numeric":
+                return int(value)
+        data = list(data.values())
+    if isinstance(data, list):
+        for value in data:
+            if isinstance(value, (dict, list)):
+                foundID = findNetworkID(value)
+                if foundID is not None:
+                    return foundID
+    return None
+
 def getNetworkID(Postcode=None):
-    if Postcode is not None:
-        urlGetNetworkID = "https://www.freely.co.uk/api/get-network-id?postcode=" + Postcode
-        #TODO: Postcode lookup not yet implemented (needs the API response format) - see GitHub issue
-        thisNetworkID = None
-    else:
-        thisNetworkID = defaultNetworkID
-            
+    if Postcode is None:
+        return defaultNetworkID
+    if not isinstance(Postcode, str) or Postcode.strip() == "":
+        print("ERROR: Freely network ID lookup needs a postcode as text, got: " + repr(Postcode))
+        return None
+
+    try:
+        response = requests.get(urlGetNetworkID, params={"postcode": Postcode.strip()}, timeout=10)
+        response.raise_for_status()
+    except requests.RequestException as err:
+        print("ERROR: Freely network ID lookup failed for postcode " + Postcode + ": " + str(err))
+        return None
+
+    try:
+        data = response.json()
+    except ValueError:
+        data = response.text.strip()
+
+    thisNetworkID = findNetworkID(data)
+    if thisNetworkID is None:
+        print("ERROR: Freely network ID not found in reply for postcode " + Postcode)
     return thisNetworkID
 
 #Channel List: https://www.freely.co.uk/api/channel-list?nid=64865
@@ -41,7 +79,7 @@ def getChannelListURL(inputVariable=None):
 
     if typeInputVariable == "Numeric":
         #Network ID
-        NetworkID = inputVariable
+        NetworkID = int(inputVariable)
         Postcode = None
     elif typeInputVariable == "String":
         #Likely Postcode 
@@ -68,6 +106,7 @@ def getNowNextURL(NetworkID=64865):
 
     if typeInputVariable == "Numeric":
         #Network ID
+        NetworkID = int(NetworkID)
         Postcode = None
     elif typeInputVariable == "String":
         #Likely Postcode 
@@ -95,6 +134,7 @@ def getScheduleURL(NetworkID=64865):
 
     if typeInputVariable == "Numeric":
         #Network ID
+        NetworkID = int(NetworkID)
         Postcode = None
     elif typeInputVariable == "String":
         #Likely Postcode 
