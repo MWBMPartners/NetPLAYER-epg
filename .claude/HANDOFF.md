@@ -28,9 +28,9 @@
 - GitHub state (2026-09-23 ~22:15): **PR #8 merged into `alpha`** (merge commit `ecba14c`). Issues #1–#6 **closed**. #7 open (items 1–2 left). No open PRs. Remote branches: `main`, `alpha`
   (created from `main` 2026-09-23), `claude/great-gauss-xebwvy`. The repo has **no automated checks (CI)** set up.
 
-- **Latest (~22:45):** Issue #7 items 1–2 done and full documentation update done (README rewrite, CHANGELOG,
-  better `--help`, 16 automated tests). Independent Opus review (Codex fallback) found 4 issues → all fixed →
-  re-reviewed. These changes are on the working branch, **not yet in `alpha`** (next PR when the owner asks).
+- **Latest (~22:45, commit `2318bf2`):** Issue #7 items 1–2 done and full documentation update done (README rewrite, CHANGELOG,
+  better `--help`, 16 automated tests). Independent Opus review (Codex fallback) found 5 issues over 3 rounds → all fixed →
+  final round clean. These changes are on the working branch, **not yet in `alpha`** (next PR when the owner asks).
 - **Needs owner action:** allow `www.freely.co.uk` in this cloud environment's network settings (or run
   `curl "https://www.freely.co.uk/api/get-network-id?postcode=CB6%203LW"` on your own computer and paste the
   result), so the Freely postcode lookup can be checked against the real reply. Until then #7 stays open.
