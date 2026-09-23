@@ -25,13 +25,14 @@ def getTimezoneModule():
 
 def getUNIXTimestamp(strTimezone="Europe/London", useDate=None, useTime=None):
     """Get the Unix timestamp for a given date and time in a specified timezone."""
-    TimeZoneModule = funcGlobal.getTimestampModule()
+    TimeZoneModule = getTimezoneModule()
 
-    # If the module has a 'ZoneInfo' attribute, it's 'zoneinfo', else it's 'pytz'
-    if hasattr(TimeZoneModule, 'ZoneInfo'):
-        timezone = TimeZoneModule(strTimezone)
-    else:
+    # pytz is a module with a 'timezone' function; zoneinfo's ZoneInfo is a class we call directly
+    isPytz = hasattr(TimeZoneModule, 'timezone')
+    if isPytz:
         timezone = TimeZoneModule.timezone(strTimezone)
+    else:
+        timezone = TimeZoneModule(strTimezone)
 
     # Get the current date and time with the specified timezone
     now = datetime.datetime.now(timezone)
@@ -52,7 +53,11 @@ def getUNIXTimestamp(strTimezone="Europe/London", useDate=None, useTime=None):
     
     # Create a new datetime object for the specified date and time
     datetime_obj = datetime.datetime.combine(useDate, useTime)
-    datetime_obj = datetime_obj.replace(tzinfo=strTimezone)
+    # Attach the timezone object (not the name). pytz needs localize() to get the correct BST/GMT offset
+    if isPytz:
+        datetime_obj = timezone.localize(datetime_obj)
+    else:
+        datetime_obj = datetime_obj.replace(tzinfo=timezone)
 
     # Convert the datetime object to a Unix timestamp
     timestamp = int(datetime_obj.timestamp())
