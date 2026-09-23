@@ -13,20 +13,31 @@ Early-stage: mostly research notes (source web addresses) plus a small amount of
   `UK_Freely.py`, `UK_Sky.py` (notes only), `UK_ITV.py` (notes only), `UK_GlobalRadio.py` (empty),
   `UK_Sky.regions.txt/.xlsx` (Sky region code reference).
 - `NetPLAYER-NACS.schema.txt` — draft outline of the output format.
-- No tests, no requirements file, no API, no web interface.
+- No tests, no API, no web interface. `requirements.txt` lists dependencies.
 
 ## Dependencies (from imports)
-`requests`, `mysql-connector-python`, optional `pytz` (Python 3.9+ uses built-in `zoneinfo`).
+`requests`, optional `pytz` (Python 3.9+ uses built-in `zoneinfo`). MySQL import removed (unused).
 
-## Known problems (confirmed 2026-09-23, not yet fixed) — each has a GitHub issue
+## Known problems — all FIXED 2026-09-23 in commit a11b727 (kept here for history)
 1. [#2] `providers/__init__.py` uses `from BauerRadio.py import *` — invalid (should be `from .BauerRadio import *`).
 2. [#1] `providers/UK_Freely.py` has `from .. import global` — `global` is a reserved word, so the file cannot load;
-   this stops `main.py` from starting (confirmed). **Fix this one first.**
+   this stopped `main.py` from starting.
 3. [#3] `funcGlobal.getUNIXTimestamp` calls `funcGlobal.getTimestampModule()` — the function is actually named
    `getTimezoneModule`, and `funcGlobal` isn't imported inside itself. Same misnamed call in `UK_Freely.py`.
 4. [#4] `getUNIXTimestamp` sets `tzinfo` to a text string (e.g. "Europe/London") instead of a timezone object.
 5. [#5] `main.py` calls `getInfoShowsURL` directly but it lives in `providers/BauerRadio.py` and isn't imported by name.
 6. [#6] `mysql.connector` is imported in `main.py`, `BauerRadio.py` and `UK_Freely.py` but never used (fails if not installed).
+
+## Still open (issue #7)
+- Freely postcode → network ID lookup not built (`getNetworkID` returns None for postcodes).
+- `funcGlobal.getDataType` accepts decimals/True as numbers.
+- Bauer `getInfoShowsURL` premium flag may be the wrong way round — owner to confirm.
+
+## How to run
+`pip install -r requirements.txt` then `python main.py --provider BauerRadio --providerchannelid ki1`.
+Providers are loaded file-by-file from `providers/`; they import shared helpers with `import funcGlobal`
+(works because the repo root is on Python's search path when running `main.py`).
+Source files use Windows (CRLF) line endings — keep them that way when editing.
 
 ## Branches
 - `main` — default branch. `alpha` — target for the eventual single PR (does not exist yet).

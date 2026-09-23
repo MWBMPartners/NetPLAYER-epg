@@ -7,4 +7,6 @@ Your usual role here: **reviewer**. Review changes on branch `claude/great-gauss
 (plain English), and — if asked to fix — fix and re-review until no issues remain (rule R5). If Claude Code is
 unavailable you may take over as main tool (rule R10); keep `.claude/HANDOFF.md` up to the minute if you do.
 
+**Next review needed:** commit `a11b727` (bug fixes for issues #1–#6) — see `.claude/HANDOFF.md` task 10.
+
 See `.claude/CONTEXT.md` for: what the project is, file layout, dependencies, and the list of known code problems.

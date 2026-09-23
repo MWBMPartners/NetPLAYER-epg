@@ -2,6 +2,13 @@
 
 Mirrors `.claude/MEMORY.md` (newest first). Add your own entries here when you do work or reviews.
 
+## 2026-09-23 ~21:45 UTC — Bugs #1–#6 fixed
+- Owner said fix the bugs now. Fixed in commit a11b727; program runs end to end. Tested timestamps (BST/GMT, both timezone modules).
+- Codex unavailable in cloud → independent Opus review used instead (no issues). Codex review still owed.
+- Opened #7 for follow-ups (postcode lookup, number check, Bauer premium flag — owner decision needed).
+- Issues #1–#6 commented as fixed, left open until the fix reaches `alpha`.
+- Lesson: source files use CRLF line endings; edit without converting them. Look at a file before overwriting it (.gitignore was briefly overwritten, then restored).
+
 ## 2026-09-23 ~21:15 UTC — Bug issues opened
 - Owner asked for one GitHub issue per known bug: opened #1–#6 (all confirmed in the code first).
 - #1 (UK_Freely.py can't load) stops the program starting — fix first.
@@ -13,4 +20,4 @@ Mirrors `.claude/MEMORY.md` (newest first). Add your own entries here when you d
 ## 2026-09-23 — Session 1 (Claude Code)
 - Standing rules/tasks written to `.claude/STANDING_RULES.md`; handoff at `.claude/HANDOFF.md`.
 - No program code changed yet. Codex review of these doc/config files is pending (owner's 00:08 review).
-- Known code problems listed in `.claude/CONTEXT.md` — tracked as issues #1–#6, not yet fixed.
+- Known code problems listed in `.claude/CONTEXT.md` — tracked as issues #1–#6 — fixed in a11b727; please review that commit.

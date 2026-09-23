@@ -1,6 +1,6 @@
 # HANDOFF — pyEPG (read this first in any new session)
 
-**Last updated:** 2026-09-23 ~21:15 UTC
+**Last updated:** 2026-09-23 ~21:45 UTC
 **Working branch:** `claude/great-gauss-xebwvy` (everything goes here; one PR into `alpha` later — see rules)
 **Main AI tool for this project:** Claude Code. Reviewer: Codex (via the `dev-team` plugin).
 
@@ -14,12 +14,17 @@
 
 ## 2. Where we are right now
 - **Session 1 (2026-09-23):** Set up the project's written standing rules, standing tasks, handoff, and
-  Claude + Codex memory/context files. **No program code has been changed yet.**
+  Claude + Codex memory/context files. Then **fixed bugs #1–#6** (commit `a11b727`): the program now starts
+  and runs end to end (`python main.py --provider BauerRadio --providerchannelid ki1`). Timestamps tested correct
+  in summer and winter time, with both the built-in timezone module and `pytz`.
+  - Review: Codex isn't available in the cloud container, so (per the fallback rule R10) an independent Opus
+    reviewer checked the fixes → **no issues found**. **A Codex review is still owed** (the 00:08 review can do it).
+  - Issues #1–#6 have "Fixed in a11b727" comments but are **left open** until the fix reaches `alpha`.
 - The owner may restart the session (to update Claude Code) **before the 00:08 Codex review**.
   - Note: that 00:08 review is **not** visible as a scheduled job from this cloud session (no scheduled
     Routines found on the account). It is presumably set up on the owner's side (Codex / local machine).
     Nothing in this repo needs to change for it to run.
-- GitHub state (2026-09-23): **issues #1–#6 open (the known bugs), 0 pull requests.** Remote branches: `main`,
+- GitHub state (2026-09-23): **issues #1–#6 open but fixed on this branch; #7 open (follow-ups); 0 pull requests.** Remote branches: `main`,
   `claude/great-gauss-xebwvy`. **There is no `alpha` branch on GitHub yet** — it will need creating (from
   `main`) before the final PR is opened.
 
@@ -34,6 +39,9 @@
 | `.OpenAI/CONTEXT.md`, `.OpenAI/MEMORY.md` | New: same context/memory for Codex |
 | `AGENTS.md` (repo root) | New: entry point Codex reads automatically; points to the above |
 | `.claude/agents/deep-architect.md` | Model changed Fable → **Opus 5.5** to match rule R3 (deep work on Opus) — **owner confirmed** |
+| `funcGlobal.py`, `main.py`, `providers/UK_Freely.py`, `providers/BauerRadio.py`, `providers/__init__.py` | Bug fixes for #1–#6 (commit `a11b727`) |
+| `requirements.txt` | New: `requests`, plus `pytz` for Python < 3.9 |
+| `.gitignore` | Added Python cache files (kept the original `.DS_Store` line) |
 | `.claude/STANDING_RULES.md` (R3) | Added "Opus, not Fable" rule — helpers for deep/complex work use the latest Opus |
 
 ## 4. Task queue
@@ -48,9 +56,13 @@
 | 6 | Codex review of this session's changes | Waiting — Codex isn't installed in the cloud container; the owner's 00:08 Codex review can cover it |
 | 7 | Thorough documentation update (T2) | Not started — next up when asked. No API/web parts, so Swagger not needed |
 | 8 | Open a GitHub issue for each known bug | Done — #1 to #6 (owner asked) |
-| 9 | Fix the bugs, #1 first (it stops the program starting) | Not started — waiting for the owner to say go. Suggested order: #1, #3, #4, #5, #2, #6 |
+| 9 | Fix bugs #1–#6 | Done — commit `a11b727`, tested, independent Opus review clean, issues updated |
+| 10 | Codex review of the bug fixes (rule R5) | **Waiting** — Codex not available in cloud container; do at the 00:08 review. Fix anything it finds, re-review until clean |
+| 11 | Issue #7 follow-ups (Freely postcode lookup, number check, Bauer premium setting) | Not started — item 3 needs an owner decision |
 
 ## 5. Open questions for the owner
+- Issue #7 item 3: in `BauerRadio.getInfoShowsURL`, is it intended that `userPremium=False` sends `premium=1`?
+- Close issues #1–#6 now, or leave them open until the fixes reach `alpha`? (Currently left open.)
 - Should an `alpha` branch be created now (copied from `main`), or will you create it?
 - Is the `dev-team` plugin / Codex available in your cloud environment? It is listed as enabled in
   `.claude/settings.json`, but was not installed in this cloud container, and the `codex` command was not found.
