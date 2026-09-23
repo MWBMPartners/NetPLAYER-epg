@@ -2,6 +2,11 @@
 
 Mirrors `.claude/MEMORY.md` (newest first). Add your own entries here when you do work or reviews.
 
+## 2026-09-23 ~22:15 UTC — PR #8 merged
+- PR #8 (this branch → `alpha`) merged as ecba14c; no CI configured, no review comments. Issues #1–#6 closed.
+- Issues auto-close only on merges into `main` (the default branch), so close issues by hand after merging into `alpha`.
+- Working branch restarted from `alpha` for the next round of work.
+
 ## 2026-09-23 ~22:00 UTC — Owner decisions
 - Bauer premium flag being reversed was a mistake → fixed (`userPremium=True` now sends premium=1).
 - Owner asked for the single PR into `alpha` (created from `main` as it didn't exist), to be merged once checks are green, then close #1–#6.

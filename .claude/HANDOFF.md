@@ -1,7 +1,7 @@
 # HANDOFF — pyEPG (read this first in any new session)
 
-**Last updated:** 2026-09-23 ~22:00 UTC
-**Working branch:** `claude/great-gauss-xebwvy` (everything goes here; one PR into `alpha` later — see rules)
+**Last updated:** 2026-09-23 ~22:15 UTC
+**Working branch:** `claude/great-gauss-xebwvy` — restarted from `alpha` after PR #8 merged. New work goes here; the next single PR into `alpha` is created when asked (rule R6).
 **Main AI tool for this project:** Claude Code. Reviewer: Codex (via the `dev-team` plugin).
 
 ## 1. How to resume (fresh session, clean chat history)
@@ -24,9 +24,8 @@
   - Note: that 00:08 review is **not** visible as a scheduled job from this cloud session (no scheduled
     Routines found on the account). It is presumably set up on the owner's side (Codex / local machine).
     Nothing in this repo needs to change for it to run.
-- GitHub state (2026-09-23): **issues #1–#6 open but fixed on this branch; #7 open (follow-ups); 0 pull requests.** Remote branches: `main`,
-  `claude/great-gauss-xebwvy`. **There is no `alpha` branch on GitHub yet** — it will need creating (from
-  `main`) before the final PR is opened.
+- GitHub state (2026-09-23 ~22:15): **PR #8 merged into `alpha`** (merge commit `ecba14c`). Issues #1–#6 **closed**. #7 open (items 1–2 left). No open PRs. Remote branches: `main`, `alpha`
+  (created from `main` 2026-09-23), `claude/great-gauss-xebwvy`. The repo has **no automated checks (CI)** set up.
 
 ## 3. Things changed this session
 | File | What |
@@ -57,11 +56,11 @@
 | 7 | Thorough documentation update (T2) | Not started — next up when asked. No API/web parts, so Swagger not needed |
 | 8 | Open a GitHub issue for each known bug | Done — #1 to #6 (owner asked) |
 | 9 | Fix bugs #1–#6 | Done — commit `a11b727`, tested, independent Opus review clean, issues updated |
-| 10 | Codex review of the bug fixes (rule R5) | **Waiting** — Codex not available in cloud container; do at the 00:08 review. Fix anything it finds, re-review until clean |
+| 10 | Codex review of the bug fixes (rule R5) | **Waiting** — Codex not available in cloud container; do at the 00:08 review (review `alpha` / PR #8). Anything found → new commits on this branch + next PR |
 | 11 | Issue #7 item 3: Bauer premium setting was the wrong way round (owner: "a mistake") | Done — fixed |
 | 12 | Issue #7 items 1–2 (Freely postcode lookup, stricter number check) | Not started |
-| 13 | Create `alpha` from `main`; one PR from this branch → `alpha`; watch checks; merge when green | In progress |
-| 14 | Close issues #1–#6 once the PR is merged (owner said close them) | Waiting on merge |
+| 13 | Create `alpha` from `main`; PR #8 → `alpha`; merge when green | Done — no checks configured, no review comments; merged as `ecba14c` |
+| 14 | Close issues #1–#6 | Done |
 
 ## 5. Open questions for the owner
 - Is the `dev-team` plugin / Codex available in your cloud environment? It is listed as enabled in
