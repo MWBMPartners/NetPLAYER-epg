@@ -1,6 +1,6 @@
 # Standing Rules & Standing Tasks — pyEPG
 
-Last revised: 2026-09-23 (set by the project owner). These apply to **every** session and **every** AI tool
+Last revised: 2026-09-23 ~21:00 UTC (set by the project owner; R3 updated — Opus instead of Fable). These apply to **every** session and **every** AI tool
 (Claude Code, Codex, or any other) working in this repo. Nothing here was removed from earlier versions —
 this is the first written copy of the rules.
 
@@ -22,6 +22,10 @@ left off if the session is interrupted for any reason (restart, crash, usage lim
 - **Deep analysis and deep planning:** use **Opus** agents, run **one after another (sequentially), not in
   parallel**. Reason: the latest Opus (Opus 5.5 at time of writing) is cheaper and at least as good as the latest
   Fable.
+- **Opus, not Fable:** wherever a helper/agent is set up for deep or complex work, it uses the **latest Opus**, not
+  Fable. This includes the helper settings in `.claude/agents/` — e.g. `deep-architect` now runs on Opus 5.5
+  (owner confirmed 2026-09-23). If a newer Opus comes out, move to it; if any helper is found set to Fable, switch it
+  to Opus.
 - **Implementation:** use **Sonnet or Haiku**, whichever fits best. If the implementation is complex, use **Opus**.
 - Philosophy: use tokens/usage credits efficiently while still producing top-quality, correct code.
   **GIRFT — Get It Right First Time.**

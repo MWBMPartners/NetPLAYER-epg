@@ -1,6 +1,6 @@
 # HANDOFF — pyEPG (read this first in any new session)
 
-**Last updated:** 2026-09-23 ~20:45 UTC
+**Last updated:** 2026-09-23 ~21:00 UTC
 **Working branch:** `claude/great-gauss-xebwvy` (everything goes here; one PR into `alpha` later — see rules)
 **Main AI tool for this project:** Claude Code. Reviewer: Codex (via the `dev-team` plugin).
 
@@ -33,7 +33,8 @@
 | `.claude/DEVICE_WIDE_RULES.md` | New: text to copy into your global Claude/Codex config (LLM fallback rule) |
 | `.OpenAI/CONTEXT.md`, `.OpenAI/MEMORY.md` | New: same context/memory for Codex |
 | `AGENTS.md` (repo root) | New: entry point Codex reads automatically; points to the above |
-| `.claude/agents/deep-architect.md` | Model changed Fable → **Opus 5.5** to match rule R3 (deep work on Opus) |
+| `.claude/agents/deep-architect.md` | Model changed Fable → **Opus 5.5** to match rule R3 (deep work on Opus) — **owner confirmed** |
+| `.claude/STANDING_RULES.md` (R3) | Added "Opus, not Fable" rule — helpers for deep/complex work use the latest Opus |
 
 ## 4. Task queue
 | # | Task | Status |
@@ -43,6 +44,7 @@
 | 3 | LLM-fallback rule at project level | Done |
 | 4 | LLM-fallback rule device-wide | **Partly** — written to this container's `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (lost when the cloud session ends). Owner to copy `.claude/DEVICE_WIDE_RULES.md` into their own computer's global config. |
 | 5 | Commit + push | Done (see git log) |
+| 5a | Owner confirmed Opus switch; R3 updated to say "Opus, not Fable" | Done |
 | 6 | Codex review of this session's changes | Waiting — Codex isn't installed in the cloud container; the owner's 00:08 Codex review can cover it |
 | 7 | Thorough documentation update (T2) | Not started — next up when asked. No API/web parts, so Swagger not needed |
 | 8 | Fix the code problems listed in `.claude/CONTEXT.md` ("Known problems") | Not started — needs GitHub issues opened first, one per fix |

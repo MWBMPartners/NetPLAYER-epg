@@ -2,6 +2,10 @@
 
 Newest first. Record decisions, owner preferences and anything a future session must not forget.
 
+## 2026-09-23 ~21:00 UTC — Opus switch confirmed
+- Owner confirmed switching the `deep-architect` helper from Fable to Opus 5.5.
+- Standing rule R3 updated: helpers for deep/complex work use the latest Opus, not Fable.
+
 ## 2026-09-23 — Session 1
 - Owner set the standing rules and tasks (see `.claude/STANDING_RULES.md`). Key points: plain English; keep
   handoff updated as you go; Opus for deep analysis/planning (sequential), Sonnet/Haiku for building (Opus if
