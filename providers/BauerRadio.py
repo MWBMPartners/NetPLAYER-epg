@@ -9,7 +9,6 @@ import re #import regular expressions library dependency
 import subprocess #import Python subprocess library which is required to run another Python script within this one
 import time #Import Time library, to allow us to use time functions and record date and time
 import socket #Import network socket libraries - https://docs.python.org/3/library/socket.html#socket-objects
-import mysql.connector #Import MySQL/MariaDB connectivity
 import requests #Import the Request module, to allow the script to carry out network request tasks
 import json #Allow the script ot work with JSON
 
@@ -45,8 +44,8 @@ def getInfoShowsURL(BauerCode=None, userPremium: bool=False):
     return urlInfoShows
 
 def getPodcastMetaURL(CountryCode="GB", userPremium: bool=False):
-    if BauerCode is not None:
-        urlPodcastMeta = strMetaBaseURL + "/podcastchannelsregion/" + BauerCode
+    if CountryCode is not None:
+        urlPodcastMeta = strMetaBaseURL + "/podcastchannelsregion/" + CountryCode
     else:
         urlPodcastMeta = None
             
