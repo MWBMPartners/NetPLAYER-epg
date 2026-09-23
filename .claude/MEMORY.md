@@ -2,6 +2,10 @@
 
 Newest first. Record decisions, owner preferences and anything a future session must not forget.
 
+## 2026-09-23 ~21:15 UTC — Bug issues opened
+- Owner asked for one GitHub issue per known bug: opened #1–#6 (all confirmed in the code first).
+- #1 (UK_Freely.py can't load) stops the program starting — fix first.
+
 ## 2026-09-23 ~21:00 UTC — Opus switch confirmed
 - Owner confirmed switching the `deep-architect` helper from Fable to Opus 5.5.
 - Standing rule R3 updated: helpers for deep/complex work use the latest Opus, not Fable.

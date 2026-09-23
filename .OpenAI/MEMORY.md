@@ -2,6 +2,10 @@
 
 Mirrors `.claude/MEMORY.md` (newest first). Add your own entries here when you do work or reviews.
 
+## 2026-09-23 ~21:15 UTC — Bug issues opened
+- Owner asked for one GitHub issue per known bug: opened #1–#6 (all confirmed in the code first).
+- #1 (UK_Freely.py can't load) stops the program starting — fix first.
+
 ## 2026-09-23 ~21:00 UTC — Opus switch confirmed
 - Owner confirmed switching the `deep-architect` helper from Fable to Opus 5.5.
 - Standing rule R3 updated: helpers for deep/complex work use the latest Opus, not Fable.
@@ -9,4 +13,4 @@ Mirrors `.claude/MEMORY.md` (newest first). Add your own entries here when you d
 ## 2026-09-23 — Session 1 (Claude Code)
 - Standing rules/tasks written to `.claude/STANDING_RULES.md`; handoff at `.claude/HANDOFF.md`.
 - No program code changed yet. Codex review of these doc/config files is pending (owner's 00:08 review).
-- Known code problems listed in `.claude/CONTEXT.md` — not yet fixed.
+- Known code problems listed in `.claude/CONTEXT.md` — tracked as issues #1–#6, not yet fixed.

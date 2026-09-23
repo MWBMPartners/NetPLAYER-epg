@@ -18,15 +18,15 @@ Early-stage: mostly research notes (source web addresses) plus a small amount of
 ## Dependencies (from imports)
 `requests`, `mysql-connector-python`, optional `pytz` (Python 3.9+ uses built-in `zoneinfo`).
 
-## Known problems (observed 2026-09-23, not yet fixed or confirmed by running)
-1. `providers/__init__.py` uses `from BauerRadio.py import *` — invalid (should be `from .BauerRadio import *`).
-2. `providers/UK_Freely.py` has `from .. import global` — `global` is a reserved word, so the file cannot load;
-   this likely stops `main.py` from starting.
-3. `funcGlobal.getUNIXTimestamp` calls `funcGlobal.getTimestampModule()` — the function is actually named
+## Known problems (confirmed 2026-09-23, not yet fixed) — each has a GitHub issue
+1. [#2] `providers/__init__.py` uses `from BauerRadio.py import *` — invalid (should be `from .BauerRadio import *`).
+2. [#1] `providers/UK_Freely.py` has `from .. import global` — `global` is a reserved word, so the file cannot load;
+   this stops `main.py` from starting (confirmed). **Fix this one first.**
+3. [#3] `funcGlobal.getUNIXTimestamp` calls `funcGlobal.getTimestampModule()` — the function is actually named
    `getTimezoneModule`, and `funcGlobal` isn't imported inside itself. Same misnamed call in `UK_Freely.py`.
-4. `getUNIXTimestamp` sets `tzinfo` to a text string (e.g. "Europe/London") instead of a timezone object.
-5. `main.py` calls `getInfoShowsURL` directly but it lives in `providers/BauerRadio.py` and isn't imported by name.
-6. `main.py` imports `mysql.connector` but never uses it (will fail if not installed).
+4. [#4] `getUNIXTimestamp` sets `tzinfo` to a text string (e.g. "Europe/London") instead of a timezone object.
+5. [#5] `main.py` calls `getInfoShowsURL` directly but it lives in `providers/BauerRadio.py` and isn't imported by name.
+6. [#6] `mysql.connector` is imported in `main.py`, `BauerRadio.py` and `UK_Freely.py` but never used (fails if not installed).
 
 ## Branches
 - `main` — default branch. `alpha` — target for the eventual single PR (does not exist yet).

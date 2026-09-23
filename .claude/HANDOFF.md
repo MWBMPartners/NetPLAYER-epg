@@ -1,6 +1,6 @@
 # HANDOFF — pyEPG (read this first in any new session)
 
-**Last updated:** 2026-09-23 ~21:00 UTC
+**Last updated:** 2026-09-23 ~21:15 UTC
 **Working branch:** `claude/great-gauss-xebwvy` (everything goes here; one PR into `alpha` later — see rules)
 **Main AI tool for this project:** Claude Code. Reviewer: Codex (via the `dev-team` plugin).
 
@@ -19,7 +19,7 @@
   - Note: that 00:08 review is **not** visible as a scheduled job from this cloud session (no scheduled
     Routines found on the account). It is presumably set up on the owner's side (Codex / local machine).
     Nothing in this repo needs to change for it to run.
-- GitHub state (checked 2026-09-23): **0 issues, 0 pull requests.** Remote branches: `main`,
+- GitHub state (2026-09-23): **issues #1–#6 open (the known bugs), 0 pull requests.** Remote branches: `main`,
   `claude/great-gauss-xebwvy`. **There is no `alpha` branch on GitHub yet** — it will need creating (from
   `main`) before the final PR is opened.
 
@@ -47,11 +47,11 @@
 | 5a | Owner confirmed Opus switch; R3 updated to say "Opus, not Fable" | Done |
 | 6 | Codex review of this session's changes | Waiting — Codex isn't installed in the cloud container; the owner's 00:08 Codex review can cover it |
 | 7 | Thorough documentation update (T2) | Not started — next up when asked. No API/web parts, so Swagger not needed |
-| 8 | Fix the code problems listed in `.claude/CONTEXT.md` ("Known problems") | Not started — needs GitHub issues opened first, one per fix |
+| 8 | Open a GitHub issue for each known bug | Done — #1 to #6 (owner asked) |
+| 9 | Fix the bugs, #1 first (it stops the program starting) | Not started — waiting for the owner to say go. Suggested order: #1, #3, #4, #5, #2, #6 |
 
 ## 5. Open questions for the owner
 - Should an `alpha` branch be created now (copied from `main`), or will you create it?
-- Do you want GitHub issues opened for the known code problems (so each fix can be tracked per rule T1)?
 - Is the `dev-team` plugin / Codex available in your cloud environment? It is listed as enabled in
   `.claude/settings.json`, but was not installed in this cloud container, and the `codex` command was not found.
 
