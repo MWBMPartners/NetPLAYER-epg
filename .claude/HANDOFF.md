@@ -1,0 +1,58 @@
+# HANDOFF — pyEPG (read this first in any new session)
+
+**Last updated:** 2026-09-23 ~20:45 UTC
+**Working branch:** `claude/great-gauss-xebwvy` (everything goes here; one PR into `alpha` later — see rules)
+**Main AI tool for this project:** Claude Code. Reviewer: Codex (via the `dev-team` plugin).
+
+## 1. How to resume (fresh session, clean chat history)
+1. `git fetch origin claude/great-gauss-xebwvy && git checkout claude/great-gauss-xebwvy && git pull`
+2. Read, in order: this file → `.claude/STANDING_RULES.md` → `.claude/CONTEXT.md` → `.claude/MEMORY.md`.
+   (`.claude/CLAUDE.md` loads these automatically in Claude Code; Codex reads `AGENTS.md`.)
+3. Check section 4 (queue) below and continue from the first item not marked Done.
+4. Follow the standing rules — especially: plain English, update this file as you go, commit + push after each
+   task, Codex review loop, no extra PRs.
+
+## 2. Where we are right now
+- **Session 1 (2026-09-23):** Set up the project's written standing rules, standing tasks, handoff, and
+  Claude + Codex memory/context files. **No program code has been changed yet.**
+- The owner may restart the session (to update Claude Code) **before the 00:08 Codex review**.
+  - Note: that 00:08 review is **not** visible as a scheduled job from this cloud session (no scheduled
+    Routines found on the account). It is presumably set up on the owner's side (Codex / local machine).
+    Nothing in this repo needs to change for it to run.
+- GitHub state (checked 2026-09-23): **0 issues, 0 pull requests.** Remote branches: `main`,
+  `claude/great-gauss-xebwvy`. **There is no `alpha` branch on GitHub yet** — it will need creating (from
+  `main`) before the final PR is opened.
+
+## 3. Things changed this session
+| File | What |
+|---|---|
+| `.claude/STANDING_RULES.md` | New: all standing rules (R1–R10) and standing tasks (T1–T2) |
+| `.claude/CLAUDE.md` | New: auto-loaded by Claude Code; points to rules + handoff |
+| `.claude/HANDOFF.md` | New: this file |
+| `.claude/CONTEXT.md`, `.claude/MEMORY.md` | New: project facts / decisions log for Claude |
+| `.claude/DEVICE_WIDE_RULES.md` | New: text to copy into your global Claude/Codex config (LLM fallback rule) |
+| `.OpenAI/CONTEXT.md`, `.OpenAI/MEMORY.md` | New: same context/memory for Codex |
+| `AGENTS.md` (repo root) | New: entry point Codex reads automatically; points to the above |
+| `.claude/agents/deep-architect.md` | Model changed Fable → **Opus 5.5** to match rule R3 (deep work on Opus) |
+
+## 4. Task queue
+| # | Task | Status |
+|---|---|---|
+| 1 | Write standing rules & standing tasks | Done |
+| 2 | Create handoff + Claude/Codex memory & context | Done |
+| 3 | LLM-fallback rule at project level | Done |
+| 4 | LLM-fallback rule device-wide | **Partly** — written to this container's `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (lost when the cloud session ends). Owner to copy `.claude/DEVICE_WIDE_RULES.md` into their own computer's global config. |
+| 5 | Commit + push | Done (see git log) |
+| 6 | Codex review of this session's changes | Waiting — Codex isn't installed in the cloud container; the owner's 00:08 Codex review can cover it |
+| 7 | Thorough documentation update (T2) | Not started — next up when asked. No API/web parts, so Swagger not needed |
+| 8 | Fix the code problems listed in `.claude/CONTEXT.md` ("Known problems") | Not started — needs GitHub issues opened first, one per fix |
+
+## 5. Open questions for the owner
+- Should an `alpha` branch be created now (copied from `main`), or will you create it?
+- Do you want GitHub issues opened for the known code problems (so each fix can be tracked per rule T1)?
+- Is the `dev-team` plugin / Codex available in your cloud environment? It is listed as enabled in
+  `.claude/settings.json`, but was not installed in this cloud container, and the `codex` command was not found.
+
+## 6. Notes for whoever picks this up
+- Keep this file up to the minute (rule R2 and R10 — another AI tool may need to take over at any time).
+- Update the "Last updated" line and the queue every time something changes.
