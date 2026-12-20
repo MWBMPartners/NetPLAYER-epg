@@ -2,6 +2,18 @@
 
 Newest first. Record decisions, owner preferences and anything a future session must not forget.
 
+## 2026-09-23 ~22:45 UTC — #7 items 1–2 + full documentation update
+- getDataType: plain 0–9 whole numbers only (bool/decimal → Unknown; odd Unicode digits → String).
+- Freely postcode lookup built defensively (returns None on anything unexpected). freely.co.uk is blocked by the cloud network policy, so it's unverified against the real site — owner asked to allow the domain or paste a reply.
+- Added tests/ (16 tests, mocked network), README rewrite, CHANGELOG.md, fuller --help.
+- Opus review (Codex fallback) found 4 issues (Unicode digits, non-text postcode, blank postcode lookup, README Python version) → fixed → re-reviewed.
+- Lesson: when writing tests, check the expected value against the intended behaviour, not just the fix.
+
+## 2026-09-23 ~22:15 UTC — PR #8 merged
+- PR #8 (this branch → `alpha`) merged as ecba14c; no CI configured, no review comments. Issues #1–#6 closed.
+- Issues auto-close only on merges into `main` (the default branch), so close issues by hand after merging into `alpha`.
+- Working branch restarted from `alpha` for the next round of work.
+
 ## 2026-09-23 ~22:00 UTC — Owner decisions
 - Bauer premium flag being reversed was a mistake → fixed (`userPremium=True` now sends premium=1).
 - Owner asked for the single PR into `alpha` (created from `main` as it didn't exist), to be merged once checks are green, then close #1–#6.

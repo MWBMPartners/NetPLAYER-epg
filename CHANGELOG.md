@@ -1,0 +1,31 @@
+# Changelog
+
+What has changed in pyEPG, newest first. Dates are UTC.
+
+## Unreleased (working branch → `alpha`)
+
+### Added
+- Freely: look up the Freely network ID from a UK postcode (`getNetworkID`). Handles failures safely: it returns
+  nothing rather than crashing or guessing. Not yet checked against the live site ([#7](https://github.com/MWBMPartners/pyEPG/issues/7)).
+- Automated tests in `tests/` (run with `python -m unittest discover tests`).
+- Fuller built-in help (`python main.py --help`), listing providers and an example.
+- Proper README and this changelog.
+
+### Changed
+- Only whole numbers are accepted as IDs. `True`/`False` and decimals are no longer treated as numbers, and spaces
+  around a number are ignored ([#7](https://github.com/MWBMPartners/pyEPG/issues/7)).
+
+## 2026-09-23 — merged into `alpha` (PR [#8](https://github.com/MWBMPartners/pyEPG/pull/8))
+
+### Fixed
+- The program couldn't start: `providers/UK_Freely.py` had several errors that stopped Python reading it ([#1](https://github.com/MWBMPartners/pyEPG/issues/1)).
+- `providers/__init__.py` import lines ([#2](https://github.com/MWBMPartners/pyEPG/issues/2)).
+- Timestamps: wrong helper name ([#3](https://github.com/MWBMPartners/pyEPG/issues/3)), and timezone attached as text so
+  summer/winter time was not handled ([#4](https://github.com/MWBMPartners/pyEPG/issues/4)).
+- `main.py` couldn't reach the Bauer Radio provider ([#5](https://github.com/MWBMPartners/pyEPG/issues/5)).
+- Unused MySQL import made the program fail if MySQL wasn't installed ([#6](https://github.com/MWBMPartners/pyEPG/issues/6)).
+- Bauer Radio: the premium setting was the wrong way round, and the podcast web address used an undefined name.
+
+### Added
+- `requirements.txt`, `.gitignore` entries for Python cache files.
+- AI working rules, handoff and context notes (`.claude/`, `.OpenAI/`, `AGENTS.md`).

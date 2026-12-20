@@ -3,17 +3,20 @@
 ## What it is
 A Python tool to download and process TV and radio programme guide data ("EPG" = electronic programme guide)
 from UK broadcasters, intended to feed "NetPLAYER" (see `NetPLAYER-NACS.schema.txt` for the planned output shape).
-Early-stage: mostly research notes (source web addresses) plus a small amount of code. ~460 lines total.
+Early-stage: it runs and builds the right web addresses for Bauer Radio and Freely, but doesn't yet download or
+save guide data. User-facing docs: `README.md` (setup, usage, providers table) and `CHANGELOG.md`.
 
 ## Layout
-- `main.py` — command-line entry. Options: `--netplayerid`, `--provider`, `--providerchannelid`. Loads every file in
-  `providers/` at start-up. Only `BauerRadio` is partly handled.
+- `main.py` — command-line entry. Options: `--netplayerid`, `--provider`, `--providerchannelid`; `--help` lists
+  providers + an example (this is the "in-app help"). Loads every file in `providers/` at start-up. Only
+  `BauerRadio` is available from the command line so far.
 - `funcGlobal.py` — shared helpers (timezone, Unix timestamp, data-type check).
 - `providers/` — one file per source: `BauerRadio.py` (Bauer/Planet Radio API), `RadioPlayer.py` (notes only),
-  `UK_Freely.py`, `UK_Sky.py` (notes only), `UK_ITV.py` (notes only), `UK_GlobalRadio.py` (empty),
+  `UK_Freely.py` (URL builders + postcode → network ID lookup), `UK_Sky.py` (notes only), `UK_ITV.py` (notes only), `UK_GlobalRadio.py` (empty),
   `UK_Sky.regions.txt/.xlsx` (Sky region code reference).
 - `NetPLAYER-NACS.schema.txt` — draft outline of the output format.
-- No tests, no API, no web interface. `requirements.txt` lists dependencies.
+- `tests/test_pyepg.py` — 16 automated tests (`python -m unittest discover tests -v`); no internet needed.
+- No API and no web interface (so no OpenAPI/Swagger). `requirements.txt` lists dependencies.
 
 ## Dependencies (from imports)
 `requests`, optional `pytz` (Python 3.9+ uses built-in `zoneinfo`). MySQL import removed (unused).
@@ -28,9 +31,12 @@ Early-stage: mostly research notes (source web addresses) plus a small amount of
 5. [#5] `main.py` calls `getInfoShowsURL` directly but it lives in `providers/BauerRadio.py` and isn't imported by name.
 6. [#6] `mysql.connector` is imported in `main.py`, `BauerRadio.py` and `UK_Freely.py` but never used (fails if not installed).
 
-## Still open (issue #7)
-- Freely postcode → network ID lookup not built (`getNetworkID` returns None for postcodes).
-- `funcGlobal.getDataType` accepts decimals/True as numbers.
+## Issue #7 status
+- Bauer premium flag — fixed, in `alpha` (PR #8).
+- Stricter number check (`getDataType`: plain 0–9 whole numbers only) — done on working branch.
+- Freely postcode lookup — built on working branch, **not yet checked against the live Freely site** (the cloud
+  environment blocks freely.co.uk and the reply format isn't published). `findNetworkID` accepts a bare number or
+  JSON key nid/networkId/network_id/network at any depth; anything else → None.
 
 ## How to run
 `pip install -r requirements.txt` then `python main.py --provider BauerRadio --providerchannelid ki1`.

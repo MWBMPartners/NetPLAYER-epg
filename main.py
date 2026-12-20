@@ -42,7 +42,18 @@ def processMetadata(netplayerid=None, provider=None, providerchannelid=None, com
         
 
 def main(components=None):
-    parser = argparse.ArgumentParser(description="Process & Import Metadata")
+    parser = argparse.ArgumentParser(
+        description="pyEPG - download and process TV and radio programme guide (EPG) data from UK providers.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Providers:
+  BauerRadio      Bauer Media radio (Kiss, Hits Radio, ...). Channel ID is the Bauer station code, e.g. ki1
+  UK_Freely, UK_Sky, UK_ITV, RadioPlayer, UK_GlobalRadio
+                  Groundwork/notes only - not yet available from the command line
+
+Example:
+  python main.py --provider BauerRadio --providerchannelid ki1
+
+More help: README.md""")
     parser.add_argument("--netplayerid", help="The Unique NetPLAYER Channel ID for the channel data to process", default=None)
     parser.add_argument("--provider", help="The name of the provider from which you'd like to obtain the data", default=None)
     parser.add_argument("--providerchannelid", help="The Unique ID this channel is referred to by the Provider", default=None)
