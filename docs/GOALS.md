@@ -9,6 +9,7 @@ To keep accurate, rich channel and programme-guide information up to date for Ne
 - Provider fetching survives rate limits and failures, queues incomplete work and fills gaps later.
 - NetPLAYER and partners can fetch the data by API (with keys) or as XMLTV / JSON files that pass the published schemas.
 - Logos are collected as vectors where possible and delivered by URL, or embedded on request.
+- Every PHP-built interface is fully responsive, modern and professional, with valid HTML5 (D-012). All code in every language is commented, linted and to industry standard (D-013).
 - Everything is documented, tested, secure (OWASP ASVS Level 3 for the whole app, because it has admin sign-in) and can be continued from any AI tool.
 
 ## Later goals

@@ -1,6 +1,6 @@
 # Project Plan: NetPLAYER EPG
 
-**Written:** 2026-12-20. **Status:** approved starting plan. Decisions D-001 to D-011 in `docs/decisions/` shape it.
+**Written:** 2026-12-20. **Status:** approved starting plan. Decisions D-001 to D-013 in `docs/decisions/` shape it.
 **Tracker (the source of truth for what is and is not done):** GitHub issues, milestones M0 to M12, and Project board https://github.com/orgs/MWBMPartners/projects/17. This file says the order and the thinking; it does not say what is done.
 
 ## What we are building (plain English)
@@ -15,6 +15,7 @@ A system that collects TV and radio channel details and programme guides (the "E
 - **Logos:** fetch every variant, prefer SVG, sanitise SVG with an allowlist, store by hash. URLs in normal files; base64 in "with-logos" files and `?embed=logos`.
 - **Outputs:** pre-built gzipped XMLTV and JSON (full, per country, per lineup) kept in `storage/` OUTSIDE `public_html/` and streamed only by the API front controller after the API key and its scopes are checked, with ETag/Last-Modified. They are never public static files, because that would defeat D-001. XSD, JSON Schema (2020-12) and a written spec in `docs/spec/`, validated in CI. JSON shapes follow iptv-org's API where sensible.
 - **Interface quality (D-012):** every PHP-built screen is fully responsive, modern and professional, valid HTML5, accessible, and passes the C6 polish check.
+- **Code quality (D-013):** all code in every language (HTML, PHP, JavaScript, SQL, CSS, XML and more) is fully commented (B1), validated and linted automatically in CI (HTML validator, CSS/JS linters, `php -l`, PHPStan, SQL checks, XML against schemas), and modern and to industry standard.
 - **Security:** API keys stored hashed and shown once, scopes, per-key rate limits, CORS allowlist, HTTPS only. The app has admin sign-in, so the WHOLE app is built to OWASP ASVS Level 3 (B4), not just the sign-in page: passkeys or TOTP, Argon2id, CSRF, strict CSP. Provider credentials encrypted with libsodium in `config/`.
 - **Folder layout (rule A20):** only `public_html/` is public (`index.php`, `api/index.php`, assets). Beside it: `src/`, `bin/`, `config/`, `_sql/`, `storage/`, `schemas/`, `docs/`, `tests/`, `vendor/`.
 
@@ -24,7 +25,7 @@ A system that collects TV and radio channel details and programme guides (the "E
 ## Milestones
 | # | Milestone | Goal | Gate |
 |---|---|---|---|
-| M0 | Governance & foundations | Any AI tool starts cold from the files; CI skeleton green | none |
+| M0 | Governance & foundations | Any AI tool starts cold from the files; CI skeleton green (lints every language, D-013) | none |
 | M1 | Security, privacy & sourcing policy | Source register for all 18 providers; threat model; secrets; data inventory | Owner signs off sourcing policy |
 | M2 | Data model & database layer | Gateway, migrations, schema, merge engine, legacy import | none |
 | M3 | Collector engine | Queue, rate limits, snapshots, gap finder, RadioDNS reference provider, iptv-org port | none |
@@ -32,7 +33,7 @@ A system that collects TV and radio channel details and programme guides (the "E
 | M5 | UK TV | Freely, Sky, BBC TV, ITV, Channel 5 | Source register sign-off; #50 |
 | M6 | Logo pipeline | Vector-first, safe SVG, review screen | none |
 | M7 | Outputs & API | XMLTV/JSON, schemas, API keys, OpenAPI | none |
-| M8 | Admin web UI | Sign-in, dashboards, editors, run-now | none |
+| M8 | Admin web UI | Responsive, modern, accessible UI (D-012): sign-in, dashboards, editors, run-now | none |
 | M9 | International & FAST | DStv, SABC, Pluto, Xumo, Tubi | Source register sign-off |
 | M10 | US & streaming linear | Disney/Hulu/ESPN, NBC, CBS, HBO Max, Discovery+, TNT | Licences/budget (#77) |
 | M11 | Enrichment | TMDB, TheTVDB, MeedyaDB | Terms checked |
