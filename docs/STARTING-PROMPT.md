@@ -29,6 +29,7 @@ You are working on **NetPLAYER EPG**: a PHP system that collects TV and radio ch
 - Every stored value remembers its source. Priority per channel and field group decides the winner; manual edits are on top (D-005).
 - Every PHP-built UI is fully responsive, modern and professional (not AI-looking), valid HTML5, accessible (D-012).
 - All code in every language (HTML, PHP, JS, SQL, CSS, XML and more) is fully commented per B1, passes automatic validation and linting in CI, and is modern and industry standard (D-013).
+- Our internal JSON starts from `NetPLAYER-NACS.schema.txt` and must convert to XMLTV and iptv-org JSON (D-014).
 - Prefer vector logos; URLs by default, base64 only on request (D-006).
 - Generated XMLTV/JSON files live outside `public_html/` and are served only by the API after the key check (D-001).
 - XMLTV and JSON outputs keep a schema and spec in `docs/spec/`; CI validates them.

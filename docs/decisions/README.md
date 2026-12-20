@@ -34,3 +34,4 @@ At every documentation sweep, read the register against the code and the instruc
 | [D-011](D-011-what-do-tnt-sports-and-the-streaming-services-mean.md) | 2026-12-20 | What do 'TNT Sports' and the streaming services mean? | In force |
 | [D-012](D-012-ui-must-be-responsive-modern-and-not-ai-looking.md) | 2026-12-20 | What standard must the PHP user interface meet? | In force (part) |
 | [D-013](D-013-all-code-commented-validated-and-modern.md) | 2026-12-20 | What standard must all code in every language meet? | In force |
+| [D-014](D-014-nacs-draft-is-the-basis-of-the-internal-json-format.md) | 2026-12-20 | What is the internal JSON format? | In force |
