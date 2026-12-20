@@ -1,8 +1,9 @@
-# pyEPG — Claude Code instructions
+# NetPLAYER EPG: Claude Code instructions
 
-Before doing anything else in a new session, read the handoff and follow the standing rules:
+Read `AGENTS.md` first (the tool-neutral entry point), then:
 
-@HANDOFF.md
-@STANDING_RULES.md
-@CONTEXT.md
-@MEMORY.md
+@AGENTS.md
+@docs/HANDOFF.md
+@docs/STARTING-PROMPT.md
+
+Note: `.claude/STANDING_RULES.md` is the older project rule list. Where it differs from `.llm-rules/00-core-rules.md`, the core rules win; report any real conflict to the owner.

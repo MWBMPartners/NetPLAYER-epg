@@ -5,6 +5,8 @@ NetPLAYER EPG collects programme guide information ("EPG" – Electronic Program
 channel) from UK TV and radio providers, and prepares it for **NetPLAYER**. The planned output layout is sketched
 in [`NetPLAYER-NACS.schema.txt`](NetPLAYER-NACS.schema.txt).
 
+> **Direction changed (2026-12-20):** this project is being rebuilt as a PHP system. Read `docs/PROJECT-PLAN.md`. The Python notes below describe the old prototype, which will be retired (issue #18).
+>
 > **Status: early development.** The program starts and runs, and builds the right web addresses for Bauer Radio
 > and Freely. It does not yet download or save guide data. Most other providers are research notes for now.
 

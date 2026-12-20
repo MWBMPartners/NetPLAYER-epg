@@ -5,6 +5,7 @@ What has changed in pyEPG, newest first. Dates are UTC.
 ## Unreleased (working branch → `alpha`)
 
 ### Added
+- Project reset to a PHP-based system: project plan, goals, requirements, starting prompt, decision register (D-001 to D-011), source register skeleton, LLM Standing Rules copy, `_sql/_legacy/` ignored. See `docs/PROJECT-PLAN.md`.
 - Freely: look up the Freely network ID from a UK postcode (`getNetworkID`). Handles failures safely: it returns
   nothing rather than crashing or guessing. Not yet checked against the live site ([#7](https://github.com/MWBMPartners/pyEPG/issues/7)).
 - Automated tests in `tests/` (run with `python -m unittest discover tests`).

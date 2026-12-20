@@ -1,0 +1,24 @@
+# HANDOFF: NetPLAYER EPG (current state only; overwrite, do not append)
+
+**Updated:** 2026-12-20. **Main LLM:** Claude Code. **Reviewer:** Codex. Any tool may continue (see `docs/STARTING-PROMPT.md`).
+**WIP branch:** `claude/great-gauss-xebwvy` (from `alpha`). **Protected:** main, release-candidate, beta, alpha (A7.1 check is issue #16).
+**Standards that apply:** B1, B2, B3, B4, B5, B6, B7, B8, B11, B12, B13, B14. Not B9, B10.
+
+## Where the work is
+- Project reset: the old Python prototype is not the base (it stays in the repo until PHP replaces it, issue #18). New direction: PHP, per `docs/PROJECT-PLAN.md`.
+- Planning session done 2026-12-20. Owner answered the 11 questions; recorded as D-001 to D-011 in `docs/decisions/`.
+- GitHub: milestones M0 to M12, labels, issues #10 to #84, Project board #17 (https://github.com/orgs/MWBMPartners/projects/17) all created.
+- Written: PROJECT-PLAN, GOALS, REQUIREMENTS, STARTING-PROMPT, decision register, `.llm-rules/` copy (v3.6.0), `_sql/_legacy/` gitignored.
+- Legacy exports in `_sql/_legacy/exports/` (never commit): `netplayer` (full, 223 MB, 31 tables), `netplayer_epg` and `netplayer_smartchannel` (structure only, no rows).
+
+## What is next (first unfinished in M0)
+1. #10 handoff pointers, #12 decisions shape check in CI, #13 tool-neutral AGENTS.md (done in this commit, verify), #14 wiki skeleton, #15 CI skeleton, #16 branch protection, #17 THIRD-PARTY-NOTICES.
+2. M1 (#19 to #23): source register and security policy, before any collecting.
+
+## Waiting on the owner
+- #43 apply for Radioplayer developer account + RadioDNS ClientID. #44 BBC Developer Portal. #50 Radio Times / Digiguide licences. #77 paid-listings budget (before M10).
+- Sign-off of each source in `docs/sources/` before use (#19).
+- Branch protection may need a GitHub plan upgrade for a private repo (#16): to be reported when checked.
+
+## Not yet done / not verified
+- No code, CI or tests exist yet. Nothing has been independently reviewed by Codex. Wiki not yet created (needs a first page).
