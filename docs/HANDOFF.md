@@ -21,4 +21,4 @@
 - Branch protection may need a GitHub plan upgrade for a private repo (#16): to be reported when checked.
 
 ## Not yet done / not verified
-- No code, CI or tests exist yet. Nothing has been independently reviewed by Codex. Wiki not yet created (needs a first page).
+- No new PHP code, CI or tests exist yet (only the old Python prototype and its 16 tests, being retired in #18). Nothing has been independently reviewed by Codex. Wiki not yet created (needs a first page).
