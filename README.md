@@ -1,2 +1,2 @@
-# pyEPG
-TV (and Radio) EPG downloader and processor using Python
+# NetPLAYER EPG
+Channel and Programme Information System for NetPLAYER and associated applications/systems
