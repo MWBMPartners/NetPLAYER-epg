@@ -21,4 +21,4 @@
 - Branch protection may need a GitHub plan upgrade for a private repo (#16): to be reported when checked.
 
 ## Not yet done / not verified
-- No new PHP code, CI or tests exist yet (only the old Python prototype and its 16 tests, being retired in #18). Nothing has been independently reviewed by Codex. Wiki not yet created (needs a first page).
+- No new PHP code, CI or tests exist yet (only the old Python prototype and its 16 tests, being retired in #18). Codex reviewed the planning docs once (2026-12-20): 3 findings fixed in 9d4b238; the fixes themselves have not been re-checked by Codex (round 2 owed). Codex could not reach the GitHub API from its sandbox, so issue numbers were checked by me, not by Codex. Wiki not yet created (needs a first page).
