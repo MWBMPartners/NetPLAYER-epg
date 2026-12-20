@@ -1,8 +1,7 @@
-# pyEPG
+# NetPLAYER EPG
+Channel and Programme Information System for NetPLAYER and associated applications/systems
 
-TV (and Radio) EPG downloader and processor using Python.
-
-pyEPG collects programme guide information ("EPG" – Electronic Programme Guide: what's on, when, and on which
+NetPLAYER EPG collects programme guide information ("EPG" – Electronic Programme Guide: what's on, when, and on which
 channel) from UK TV and radio providers, and prepares it for **NetPLAYER**. The planned output layout is sketched
 in [`NetPLAYER-NACS.schema.txt`](NetPLAYER-NACS.schema.txt).
 
