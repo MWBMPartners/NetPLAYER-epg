@@ -8,6 +8,7 @@ To keep accurate, rich channel and programme-guide information up to date for Ne
 - Each channel can have an ordered list of preferred sources; the highest-priority source wins, lower ones fill gaps, manual edits sit on top (D-005).
 - Provider fetching survives rate limits and failures, queues incomplete work and fills gaps later.
 - NetPLAYER and partners can fetch the data by API (with keys) or as XMLTV / JSON files that pass the published schemas.
+- Each channel's guide runs up to 14 days ahead and keeps 7 days back, with deep links to official catch-up services where available (D-015).
 - Logos are collected as vectors where possible and delivered by URL, or embedded on request.
 - Every PHP-built interface is fully responsive, modern and professional, with valid HTML5 (D-012). All code in every language is commented, linted and to industry standard (D-013).
 - Everything is documented, tested, secure (OWASP ASVS Level 3 for the whole app, because it has admin sign-in) and can be continued from any AI tool.
