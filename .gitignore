@@ -1,3 +1,6 @@
 .DS_Store
 __pycache__/
 *.pyc
+
+# Legacy database exports (large, contain personal data) - never commit
+_sql/_legacy/
