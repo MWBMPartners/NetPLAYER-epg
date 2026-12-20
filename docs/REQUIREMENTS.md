@@ -20,4 +20,5 @@ B1 comments, B2 testing, B3 web, B4 security, B5 privacy, B6 accessibility, B7 P
 ## Hard rules for this project
 - PHP: full notation for conditionals (no shorthand), MySQLi with prepared statements, no PDO, backtick every SQL identifier.
 - Never commit `_sql/_legacy/` (large, contains personal data) or any secret.
+- Every PHP-built interface is fully responsive, modern, professional (not generic or AI-looking) and valid HTML5 (D-012), with B3, B6 and the C6 polish check.
 - Output file formats keep a schema and spec in `docs/spec/`, validated in CI.

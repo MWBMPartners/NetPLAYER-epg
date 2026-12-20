@@ -32,3 +32,4 @@ At every documentation sweep, read the register against the code and the instruc
 | [D-009](D-009-what-is-imported-from-the-old-netplayer-databases.md) | 2026-12-20 | What is imported from the old NetPLAYER databases? | In force |
 | [D-010](D-010-which-channels-come-first.md) | 2026-12-20 | Which channels come first? | In force |
 | [D-011](D-011-what-do-tnt-sports-and-the-streaming-services-mean.md) | 2026-12-20 | What do 'TNT Sports' and the streaming services mean? | In force |
+| [D-012](D-012-ui-must-be-responsive-modern-and-not-ai-looking.md) | 2026-12-20 | What standard must the PHP user interface meet? | In force (part) |

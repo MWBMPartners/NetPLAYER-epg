@@ -27,6 +27,7 @@ You are working on **NetPLAYER EPG**: a PHP system that collects TV and radio ch
 - Security is key (OWASP ASVS Level 3 for the whole app, because it has admin sign-in). No secrets in git. `_sql/_legacy/` is never committed (personal data).
 - Sources: official first, then provider by provider with a signed-off entry in `docs/sources/`, then any URL (D-002). Fetch slowly with an identifiable User-Agent and keep the per-provider off-switch working. Respect rate limits; queue and retry.
 - Every stored value remembers its source. Priority per channel and field group decides the winner; manual edits are on top (D-005).
+- Every PHP-built UI is fully responsive, modern and professional (not AI-looking), valid HTML5, accessible (D-012).
 - Prefer vector logos; URLs by default, base64 only on request (D-006).
 - Generated XMLTV/JSON files live outside `public_html/` and are served only by the API after the key check (D-001).
 - XMLTV and JSON outputs keep a schema and spec in `docs/spec/`; CI validates them.
