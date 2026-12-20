@@ -36,3 +36,4 @@ At every documentation sweep, read the register against the code and the instruc
 | [D-013](D-013-all-code-commented-validated-and-modern.md) | 2026-12-20 | What standard must all code in every language meet? | In force |
 | [D-014](D-014-nacs-draft-is-the-basis-of-the-internal-json-format.md) | 2026-12-20 | What is the internal JSON format? | In force |
 | [D-015](D-015-internal-json-window-structure-sources-and-flags.md) | 2026-12-20 | How is the internal JSON file laid out? | In force |
+| [D-016](D-016-all-api-timestamps-are-utc.md) | 2026-12-20 | What time format do API responses and files use? | In force |
