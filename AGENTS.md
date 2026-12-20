@@ -8,3 +8,6 @@ Read these first, in order, and follow them:
 Run the tests with `python -m unittest discover tests -v`. Python source files use CRLF line endings — keep them.
 
 Keep `.claude/HANDOFF.md` and `.OpenAI/MEMORY.md` updated as you work.
+
+
+At the start of every session, read and follow .llm-rules/00-core-rules.md.
