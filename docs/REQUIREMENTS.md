@@ -22,5 +22,5 @@ B1 comments, B2 testing, B3 web, B4 security, B5 privacy, B6 accessibility, B7 P
 - Never commit `_sql/_legacy/` (large, contains personal data) or any secret.
 - Every PHP-built interface is fully responsive, modern, professional (not generic or AI-looking) and valid HTML5 (D-012), with B3, B6 and the C6 polish check.
 - All code in every language is fully commented (B1), validated and linted automatically in CI, and modern and to industry standard (D-013).
-- All output timestamps are UTC (D-016); tests cover BST/GMT changes.
+- All output timestamps are UTC (D-016); the internal JSON carries each as both a Unix number and ISO 8601 text (D-017); tests cover BST/GMT changes.
 - Output file formats keep a schema and spec in `docs/spec/`, validated in CI.

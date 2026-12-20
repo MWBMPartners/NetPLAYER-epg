@@ -6,7 +6,7 @@
 
 ## Where the work is
 - Project reset: the old Python prototype is not the base (it stays in the repo until PHP replaces it, issue #18). New direction: PHP, per `docs/PROJECT-PLAN.md`.
-- Planning session done 2026-12-20. Owner answered the first 11 questions; recorded as D-001 to D-016 in `docs/decisions/` (D-012 UI standard, D-013 code standard, D-014 NACS internal JSON basis, D-015 its layout, D-016 UTC timestamps, added after the first session).
+- Planning session done 2026-12-20. Owner answered the first 11 questions; recorded as D-001 to D-017 in `docs/decisions/` (D-012 UI standard, D-013 code standard, D-014 NACS internal JSON basis, D-015 its layout, D-016 UTC timestamps, D-017 both Unix and ISO times in the internal JSON, added after the first session).
 - GitHub: milestones M0 to M12, labels, issues #10 to #84, Project board #17 (https://github.com/orgs/MWBMPartners/projects/17) all created.
 - Written: PROJECT-PLAN, GOALS, REQUIREMENTS, STARTING-PROMPT, decision register, `.llm-rules/` copy (v3.6.0), `_sql/_legacy/` gitignored.
 - Legacy exports in `_sql/_legacy/exports/` (never commit): `netplayer` (full, 223 MB, 31 tables), `netplayer_epg` and `netplayer_smartchannel` (structure only, no rows).
