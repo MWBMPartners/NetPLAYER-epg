@@ -175,3 +175,39 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - name: Run the whole suite with the live server available
         run: vendor/bin/phpunit
+
+  migrations:
+    # Migration files must be well formed (pairs, headers, banned statements), must not
+    # change once merged, and must lint as SQL (D-013, issue #25).
+    name: Migration files and SQL lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the base-branch comparison needs history
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          coverage: none
+      - name: Structure and banned-statement check
+        run: php bin/check-migrations.php
+      - name: Applied migrations are never edited (compared with alpha)
+        run: |
+          set -euo pipefail
+          # On a pull request the base is the target branch; on a push we compare with alpha.
+          BASE="origin/${GITHUB_BASE_REF:-alpha}"
+          git fetch --quiet origin "${BASE#origin/}" || true
+          if git rev-parse --verify --quiet "$BASE" >/dev/null; then
+            php bin/check-migrations.php --base="$BASE"
+          else
+            echo "No $BASE to compare with; skipped."
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install sqlfluff (pinned)
+        run: pip install sqlfluff==4.6.1
+      - name: Lint MySQL migrations
+        run: sqlfluff lint --dialect mysql --exclude-rules LT05,LT01,CP01,CP02,CP03,CP05,AM04,RF06 _sql/migrations/mysql
+      - name: Lint SQLite migrations
+        run: sqlfluff lint --dialect sqlite --exclude-rules LT05,LT01,CP01,CP02,CP03,CP05,AM04,RF06 _sql/migrations/sqlite
