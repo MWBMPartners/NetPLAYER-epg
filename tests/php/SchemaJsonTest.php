@@ -24,7 +24,8 @@ use PHPUnit\Framework\TestCase; // Base class for PHPUnit tests (https://docs.ph
 final class SchemaJsonTest extends TestCase
 {
     /**
-     * Every table that section 2 of docs/DATABASE-DESIGN.md defines (23 tables).
+     * Every table that section 2 of docs/DATABASE-DESIGN.md defines (23 tables), plus the four collector state tables
+     * that docs/COLLECTOR-DESIGN.md section 6 (step 1, migration 0008) adds: 27 tables in all.
      */
     private const EXPECTED_TABLES = [
         'sources', // Reference data
@@ -50,6 +51,10 @@ final class SchemaJsonTest extends TestCase
         'audit_log', // Running the system
         'request_logs', // Running the system
         'schema_migrations', // Running the system (the migration ledger)
+        'source_state', // Collector state (migration 0008, docs/COLLECTOR-DESIGN.md section 6)
+        'host_state', // Collector state (migration 0008)
+        'http_cache', // Collector state (migration 0008)
+        'fetch_state', // Collector state (migration 0008)
     ];
 
     /**

@@ -1,7 +1,7 @@
 <?php
 /**
  * Proves migration 0007 (seed sources and settings) and the SettingsRepository and SourceRepository classes, on
- * every engine. Runs all migrations 0001 to 0007 from `_sql/migrations/` (docs/DATABASE-DESIGN.md section 4, step 8).
+ * every engine. Runs all migrations 0001 to 0009 from `_sql/migrations/` (docs/DATABASE-DESIGN.md section 4, step 8).
  *
  * A subclass supplies an empty database for one engine. Made-up data only (B5). PHPUnit docs: https://docs.phpunit.de/
  *
@@ -36,7 +36,7 @@ abstract class SeedContractTest extends TestCase
     private const SEED_TIME = 1797811200;
 
     /** Every migration number, ascending. */
-    private const VERSIONS = [1, 2, 3, 4, 5, 6, 7];
+    private const VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     /** The settings migration 0007 seeds, with the value each one must decode to. */
     private const SEEDED_SETTINGS = [
@@ -51,7 +51,32 @@ abstract class SeedContractTest extends TestCase
         'merge.time_tolerance_seconds' => 300,
         'merge.min_title_similarity' => 60,
         'merge.auto_match_confidence' => 80,
+        'collector.run_seconds' => 50,
+        'collector.max_queued_per_source' => 5000,
+        'collector.run_now_per_hour' => 30,
+        'collector.share_window_seconds' => 600,
+        'collector.max_removal_percent' => 50,
+        'collector.max_attempts' => 8,
+        'robots.refresh_seconds' => 86400,
+        'gaps.min_gap_minutes' => 30,
+        'gaps.max_jobs_per_scan' => 500,
     ];
+
+    /** The collector settings migration 0009 seeds (a subset of SEEDED_SETTINGS). */
+    private const COLLECTOR_SETTINGS = [
+        'collector.run_seconds',
+        'collector.max_queued_per_source',
+        'collector.run_now_per_hour',
+        'collector.share_window_seconds',
+        'collector.max_removal_percent',
+        'collector.max_attempts',
+        'robots.refresh_seconds',
+        'gaps.min_gap_minutes',
+        'gaps.max_jobs_per_scan',
+    ];
+
+    /** The tables migration 0008 creates. */
+    private const COLLECTOR_TABLES = ['source_state', 'host_state', 'http_cache', 'fetch_state'];
 
     /** @var DatabaseGateway The database under test. */
     protected DatabaseGateway $gateway;
@@ -106,7 +131,7 @@ abstract class SeedContractTest extends TestCase
         }
     }
 
-    /** Every migration 0001 to 0007 applies, the structure matches schema.json, and the checker is clean. */
+    /** Every migration 0001 to 0009 applies, the structure matches schema.json, and the checker is clean. */
     public function testAllMigrationsApplyAndVerify(): void
     {
         $result = $this->migrateAll();
@@ -300,18 +325,55 @@ abstract class SeedContractTest extends TestCase
         $this->migrateAll();
         $settings = new SettingsRepository($this->gateway, new FixedClock(self::NOW));
         $settings->set('custom.keep_me', 'kept', 'test'); // not a seeded name: must survive the down
-        $undone = $this->runner()->down(6); // revert migration 0007 only
-        self::assertSame([7], $undone, 'only 0007 is undone');
+        $undone = $this->runner()->down(6); // revert everything after 0006: 0007, 0008 and 0009
+        self::assertSame([9, 8, 7], $undone, '0007 and the later migrations are undone');
         self::assertNull((new SourceRepository($this->gateway))->findByCode('manual'), 'the manual source is gone');
         self::assertNull((new SourceRepository($this->gateway))->findByCode('legacy'), 'the legacy source is gone');
         self::assertNull($settings->get('served.ahead_days'), 'seeded settings are gone');
         self::assertSame('kept', $settings->get('custom.keep_me'), 'other settings are untouched');
         $again = $this->runner()->up();
-        self::assertSame([7], $again->applied, 'up re-applies 0007');
+        self::assertSame([7, 8, 9], $again->applied, 'up re-applies 0007 to 0009');
         // assertEquals ignores key order (all() is sorted by name).
         self::assertEquals(self::SEEDED_SETTINGS, $this->seededOnly($settings->all()), 'every seeded setting is back, once');
         self::assertSame(2, count((new SourceRepository($this->gateway))->listEnabled()), 'both sources are back, once each');
         self::assertSame([], $this->runner()->verify(), 'structure still matches after the round trip');
+    }
+
+    /** Migration 0008 creates the four collector state tables empty, and its context column exists after 0009. */
+    public function testCollectorStateTablesStartEmpty(): void
+    {
+        $this->migrateAll();
+        foreach (self::COLLECTOR_TABLES as $table) { // each new table
+            $count = $this->gateway->fetchValue('SELECT COUNT(*) FROM `' . $table . '`'); // rows in it
+            self::assertSame(0, (int) $count, $table . ' starts with no rows');
+        }
+        $snapshotId = $this->gateway->insert('snapshots', $this->snapshotRow()); // a made-up snapshot row without context
+        $context = $this->gateway->fetchValue('SELECT `context_json` FROM `snapshots` WHERE `id` = ?', [$snapshotId]); // the new column
+        self::assertNull($context, 'context_json is nullable and left empty when not given');
+    }
+
+    /** Down to 8 removes only the collector settings from 0009; 0007 seeds, 0008 tables and other settings stay. */
+    public function testDownToEightRemovesOnlyCollectorSeeds(): void
+    {
+        $this->migrateAll();
+        $settings = new SettingsRepository($this->gateway, new FixedClock(self::NOW));
+        $settings->set('custom.keep_me', 'kept', 'test'); // not a seeded name: must survive
+        $undone = $this->runner()->down(8); // revert migration 0009 only
+        self::assertSame([9], $undone, 'only 0009 is undone');
+        foreach (self::COLLECTOR_SETTINGS as $name) { // each collector seed
+            self::assertNull($settings->get($name), $name . ' is gone after down(8)');
+        }
+        self::assertSame(365, $settings->getInt('retention.audit_days'), 'the 0007 seeds are untouched');
+        self::assertSame(14, $settings->getInt('served.ahead_days'), 'the 0007 seeds are untouched');
+        self::assertSame('kept', $settings->get('custom.keep_me'), 'other settings are untouched');
+        foreach (self::COLLECTOR_TABLES as $table) { // each 0008 table
+            $count = $this->gateway->fetchValue('SELECT COUNT(*) FROM `' . $table . '`'); // still there
+            self::assertSame(0, (int) $count, $table . ' still exists after down(8)');
+        }
+        self::assertSame([], $this->runner()->verify(), 'structure still matches schema.json after down(8)');
+        $again = $this->runner()->up(); // seed again
+        self::assertSame([9], $again->applied, 'up re-applies 0009 only');
+        self::assertEquals(self::SEEDED_SETTINGS, $this->seededOnly($settings->all()), 'every seeded setting is back, once');
     }
 
     /**
@@ -367,6 +429,28 @@ abstract class SeedContractTest extends TestCase
             'is_enabled' => 1,
             'created_at' => self::NOW,
             'updated_at' => self::NOW,
+        ];
+    }
+
+    /**
+     * A made-up snapshot row for the snapshots table (needs a source row first, which migration 0007 seeds).
+     *
+     * @return array<string, int|float|string|null> One row for the snapshots table, without context_json.
+     */
+    private function snapshotRow(): array
+    {
+        $sourceId = $this->gateway->fetchValue('SELECT `id` FROM `sources` WHERE `code` = ?', ['manual']); // the seeded manual source
+        return [
+            'source_id' => (int) $sourceId, // its id
+            'fetched_at' => self::NOW,
+            'request_url' => 'https://made-up.example/guide', // a made-up address
+            'http_status' => 200,
+            'content_type' => 'text/plain',
+            'sha256' => str_repeat('a', 64), // a made-up hash
+            'bytes_raw' => 10,
+            'bytes_gz' => 10,
+            'storage_path' => 'made-up/2026/12/' . str_repeat('a', 64) . '.gz', // a made-up path
+            'expires_at' => self::NOW + 86400,
         ];
     }
 

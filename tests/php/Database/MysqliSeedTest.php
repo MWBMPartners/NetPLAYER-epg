@@ -25,6 +25,7 @@ final class MysqliSeedTest extends SeedContractTest
 {
     /** Tables the schema names, children first (same list as RealMigrationsTest). */
     private const DROP_ORDER = [
+        'fetch_state', 'http_cache', 'source_state', 'host_state',
         'request_logs', 'audit_log', 'api_key_scopes', 'api_keys', 'partners', 'settings', 'snapshots', 'locks',
         'dead_letters', 'jobs', 'channel_logos', 'logos', 'resolved_airings', 'airing_values', 'airing_sources',
         'airings', 'channel_priorities', 'channel_source_map', 'channel_numbers', 'channels', 'organisations',

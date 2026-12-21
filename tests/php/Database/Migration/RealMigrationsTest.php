@@ -1,6 +1,6 @@
 <?php
 /**
- * Runs the real migrations 0001 to 0007 (`_sql/migrations/`) on SQLite and on MySQL / MariaDB.
+ * Runs the real migrations 0001 to 0009 (`_sql/migrations/`) on SQLite and on MySQL / MariaDB.
  *
  * For each engine: `up`, then `verify` (must report no differences against `_sql/schema/schema.json`), then
  * `down` to 0, then `up` again and `verify` again. A channel code with capitals or spaces must be refused by the
@@ -34,10 +34,11 @@ final class RealMigrationsTest extends TestCase
     private const NOW = 1800000000;
 
     /** Every migration number, ascending. */
-    private const VERSIONS = [1, 2, 3, 4, 5, 6, 7];
+    private const VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     /** Tables the schema names, in an order that lets each one be dropped (children first). */
     private const DROP_ORDER = [
+        'fetch_state', 'http_cache', 'source_state', 'host_state',
         'request_logs', 'audit_log', 'api_key_scopes', 'api_keys', 'partners', 'settings', 'snapshots', 'locks',
         'dead_letters', 'jobs', 'channel_logos', 'logos', 'resolved_airings', 'airing_values', 'airing_sources',
         'airings', 'channel_priorities', 'channel_source_map', 'channel_numbers', 'channels', 'organisations',
@@ -120,7 +121,7 @@ final class RealMigrationsTest extends TestCase
     /**
      * The database itself must refuse a channel code with capitals or spaces, and accept a valid one.
      *
-     * @param DatabaseGateway $gateway A database with migrations 0001 to 0007 applied.
+     * @param DatabaseGateway $gateway A database with migrations 0001 to 0009 applied.
      */
     private function assertCheckConstraints(DatabaseGateway $gateway): void
     {
