@@ -6,3 +6,4 @@ __pycache__/
 _sql/_legacy/
 /vendor/
 /.phpunit.cache/
+.phpunit.result.cache
