@@ -16,6 +16,8 @@
             <exclude>tests/php/Epg/MergeEngineContractTest.php</exclude>
             <exclude>tests/php/Collector/JobQueueContractTest.php</exclude>
             <exclude>tests/php/Collector/SnapshotContractTest.php</exclude>
+            <exclude>tests/php/Collector/CollectorStateContractTest.php</exclude>
+            <exclude>tests/php/Collector/PoliteFetcherContractTest.php</exclude>
             <exclude>tests/php/Collector/GapFinderContractTest.php</exclude>
         </testsuite>
     </testsuites>
