@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HAND-WRITTEN SAMPLE for tests. Made-up stations, programmes and people; not real provider data and not copied from ETSI examples. Shape follows the public ETSI TS 102 818 (SPI 3.1) structure, written from memory of the public schema and NOT checked against a live feed. -->
+<!DOCTYPE epg [
+  <!ENTITY xxe SYSTEM "file:///etc/hostname">
+  <!ENTITY lol "lol">
+]>
+<epg xmlns="http://www.worlddab.org/schemas/spi/31"><schedule><programme shortId="x1"><longName>&xxe;</longName><location><time time="2027-03-28T10:00:00+01:00" duration="PT1H"/></location></programme></schedule></epg>

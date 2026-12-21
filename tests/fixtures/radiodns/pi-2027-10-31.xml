@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HAND-WRITTEN SAMPLE for tests. Made-up stations, programmes and people; not real provider data and not copied from ETSI examples. Shape follows the public ETSI TS 102 818 (SPI 3.1) structure, written from memory of the public schema and NOT checked against a live feed. -->
+<epg xmlns="http://www.worlddab.org/schemas/spi/31" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xml:lang="en">
+  <schedule creationTime="2027-03-20T09:00:00+00:00" originator="Example Radio Ltd (sample)">
+    <programme shortId="s11" id="crid://example.test/sample/11" version="1" broadcast="on-air">
+      <mediumName>Before Change Sample</mediumName>
+      <longName>Before Change Sample (long)</longName>
+      <mediaDescription>
+        <shortDescription>Short text for Before Change Sample.</shortDescription>
+        <longDescription>Longer made-up text for Before Change Sample, with an ampersand &amp; a second line.</longDescription>
+        <multimedia type="logo_colour_square" url="https://images.example.test/s11.png" width="320" height="320"/>
+      </mediaDescription>
+      <genre href="urn:tva:metadata:cs:ContentCS:2011:3.1.1.2"><name>Rock</name></genre>
+      <location>
+        <time time="2027-10-31T00:30:00+01:00" duration="PT1H"/>
+        <bearer id="dab:ce1.ce15.c224.0"/>
+      </location>
+    </programme>
+    <programme shortId="s12" id="crid://example.test/sample/12" version="1" broadcast="on-air">
+      <mediumName>First One Sample</mediumName>
+      <longName>First One Sample (long)</longName>
+      <mediaDescription>
+        <shortDescription>Short text for First One Sample.</shortDescription>
+        <longDescription>Longer made-up text for First One Sample, with an ampersand &amp; a second line.</longDescription>
+        <multimedia type="logo_colour_square" url="https://images.example.test/s12.png" width="320" height="320"/>
+      </mediaDescription>
+      <genre href="urn:tva:metadata:cs:ContentCS:2011:3.1.1.2"><name>Jazz</name></genre>
+      <location>
+        <time time="2027-10-31T01:30:00+01:00" duration="PT1H"/>
+        <bearer id="dab:ce1.ce15.c224.0"/>
+      </location>
+    </programme>
+    <programme shortId="s13" id="crid://example.test/sample/13" version="1" broadcast="on-air">
+      <mediumName>Second One Sample</mediumName>
+      <longName>Second One Sample (long)</longName>
+      <mediaDescription>
+        <shortDescription>Short text for Second One Sample.</shortDescription>
+        <longDescription>Longer made-up text for Second One Sample, with an ampersand &amp; a second line.</longDescription>
+        <multimedia type="logo_colour_square" url="https://images.example.test/s13.png" width="320" height="320"/>
+      </mediaDescription>
+      <genre href="urn:tva:metadata:cs:ContentCS:2011:3.1.1.2"><name>Talk</name></genre>
+      <location>
+        <time time="2027-10-31T01:30:00+00:00" duration="PT1H"/>
+        <bearer id="dab:ce1.ce15.c224.0"/>
+      </location>
+    </programme>
+    <programme shortId="s14" id="crid://example.test/sample/14" version="1" broadcast="on-air">
+      <mediumName>Last Sample</mediumName>
+      <longName>Last Sample (long)</longName>
+      <mediaDescription>
+        <shortDescription>Short text for Last Sample.</shortDescription>
+        <longDescription>Longer made-up text for Last Sample, with an ampersand &amp; a second line.</longDescription>
+        <multimedia type="logo_colour_square" url="https://images.example.test/s14.png" width="320" height="320"/>
+      </mediaDescription>
+      <genre href="urn:tva:metadata:cs:ContentCS:2011:3.1.1.2"><name>News</name></genre>
+      <location>
+        <time time="2027-10-31T23:00:00+00:00" duration="PT1H"/>
+        <bearer id="dab:ce1.ce15.c224.0"/>
+      </location>
+    </programme>
+  </schedule>
+</epg>

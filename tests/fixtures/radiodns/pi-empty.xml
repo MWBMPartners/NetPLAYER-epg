@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HAND-WRITTEN SAMPLE for tests. Made-up stations, programmes and people; not real provider data and not copied from ETSI examples. Shape follows the public ETSI TS 102 818 (SPI 3.1) structure, written from memory of the public schema and NOT checked against a live feed. -->
+<epg xmlns="http://www.worlddab.org/schemas/spi/31" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xml:lang="en">
+  <schedule creationTime="2027-03-20T09:00:00+00:00" originator="Example Radio Ltd (sample)">
+
+  </schedule>
+</epg>
