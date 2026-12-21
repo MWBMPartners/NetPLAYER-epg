@@ -34,6 +34,7 @@ declare(strict_types=1);
 namespace NetPlayerEpg\Epg;
 
 use InvalidArgumentException;
+use NetPlayerEpg\Collector\AdditiveGuideWriter;
 use NetPlayerEpg\Collector\GuideWriter;
 use NetPlayerEpg\Collector\IngestReport;
 use NetPlayerEpg\Collector\NormalisedAiring;
@@ -50,7 +51,7 @@ use UnexpectedValueException;
  * @phpstan-type Listing array{airing_id: int, start_at: int, end_at: int, ref: string|null, method: string, confidence: int, withdrawn: bool}
  * @phpstan-type Plan array{airing_id: int|null, existing: Listing|null, method: string, confidence: int}
  */
-final class MergeEngine implements GuideWriter
+final class MergeEngine implements GuideWriter, AdditiveGuideWriter
 {
     /** Setting: how far apart two sources' start times may be and still be the same airing, in seconds. */
     private const SETTING_TOLERANCE = 'merge.time_tolerance_seconds';
@@ -114,11 +115,45 @@ final class MergeEngine implements GuideWriter
      */
     public function ingestDay(int $sourceId, int $channelId, ParsedDay $day, ?int $snapshotId, int $observedAt): IngestReport
     {
+        return $this->ingestWith($sourceId, $channelId, $day, $snapshotId, $observedAt, true);
+    }
+
+    /**
+     * Like `ingestDay`, but the day is only ever added to: nothing the source listed before is withdrawn because it is
+     * missing from this day. For callers whose rows are a piece of a larger whole, such as the legacy importer (D-021, D-023).
+     *
+     * @param int       $sourceId   The `sources` row the day came from.
+     * @param int       $channelId  The `channels` row.
+     * @param ParsedDay $day        A validated day.
+     * @param int|null  $snapshotId The snapshot it was read from, when there is one.
+     * @param int       $observedAt When the reply was seen, Unix seconds.
+     * @return IngestReport What was done (its withdrawn count is always 0).
+     * @throws InvalidArgumentException When the source or channel does not exist or a value is not allowed (nothing is kept).
+     */
+    public function ingestDayAdditive(int $sourceId, int $channelId, ParsedDay $day, ?int $snapshotId, int $observedAt): IngestReport
+    {
+        return $this->ingestWith($sourceId, $channelId, $day, $snapshotId, $observedAt, false);
+    }
+
+    /**
+     * Shared body of the two public ingest methods.
+     *
+     * @param int       $sourceId       Source id.
+     * @param int       $channelId      Channel id.
+     * @param ParsedDay $day            The day.
+     * @param int|null  $snapshotId     Snapshot id.
+     * @param int       $observedAt     When it was seen.
+     * @param bool      $withdrawAbsent True to withdraw this source's listings in the span that the day no longer shows.
+     * @return IngestReport What was done.
+     * @throws InvalidArgumentException When the source or channel does not exist or a value is not allowed.
+     */
+    private function ingestWith(int $sourceId, int $channelId, ParsedDay $day, ?int $snapshotId, int $observedAt, bool $withdrawAbsent): IngestReport
+    {
         Validation::assertRange($day->coverageFrom, $day->coverageTo); // the span must be real
         Validation::assertTime($observedAt, 'The observed time');
         // Everything below commits together or not at all. Docs: DatabaseGateway::transaction().
-        $report = $this->gateway->transaction(function () use ($sourceId, $channelId, $day, $snapshotId, $observedAt): IngestReport {
-            return $this->ingestInside($sourceId, $channelId, $day, $snapshotId, $observedAt);
+        $report = $this->gateway->transaction(function () use ($sourceId, $channelId, $day, $snapshotId, $observedAt, $withdrawAbsent): IngestReport {
+            return $this->ingestInside($sourceId, $channelId, $day, $snapshotId, $observedAt, $withdrawAbsent);
         });
         if (!$report instanceof IngestReport) {
             throw new UnexpectedValueException('The ingest did not return a report.'); // cannot happen
@@ -165,9 +200,10 @@ final class MergeEngine implements GuideWriter
      * @param ParsedDay $day        The day.
      * @param int|null  $snapshotId Snapshot id.
      * @param int       $observedAt When it was seen.
+     * @param bool      $withdrawAbsent Whether to withdraw this source's listings that the day does not show.
      * @return IngestReport The counts.
      */
-    private function ingestInside(int $sourceId, int $channelId, ParsedDay $day, ?int $snapshotId, int $observedAt): IngestReport
+    private function ingestInside(int $sourceId, int $channelId, ParsedDay $day, ?int $snapshotId, int $observedAt, bool $withdrawAbsent): IngestReport
     {
         $this->assertRowExists('sources', $sourceId, 'source');
         $this->assertRowExists('channels', $channelId, 'channel');
@@ -276,8 +312,8 @@ final class MergeEngine implements GuideWriter
         // Withdraw this source's listings that the day no longer shows.
         $withdrawn = 0;
         foreach ($own as $listing) {
-            if (array_key_exists($listing['airing_id'], $claimed) || $listing['withdrawn']) {
-                continue;
+            if (!$withdrawAbsent || array_key_exists($listing['airing_id'], $claimed) || $listing['withdrawn']) {
+                continue; // additive ingests never withdraw
             }
             $this->airings->markSourceWithdrawn($listing['airing_id'], $sourceId);
             $withdrawn++;

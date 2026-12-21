@@ -53,11 +53,13 @@ final class CollectorCommand
      * @param CollectorServices $services The built parts.
      * @param resource          $out      Where normal output goes.
      * @param callable|null     $logger   Receives one text line for the PHP error log when a command fails (default: `error_log`).
+     * @param Redactor|null     $redactor Hides secrets in the failure text before it is logged (default: a redactor with no known values).
      */
     public function __construct(
         private readonly CollectorServices $services, // parts
         private $out, // output stream
-        private readonly mixed $logger = null // failure log
+        private readonly mixed $logger = null, // failure log
+        private readonly ?Redactor $redactor = null // secret hiding for the failure log
     ) {
     }
 
@@ -82,7 +84,8 @@ final class CollectorCommand
             // Class name only: a message can hold data. The full text goes to the PHP error log, shortened.
             $parts = explode('\\', $problem::class);
             $this->line('FAILED: ' . $parts[count($parts) - 1]);
-            $text = 'collector: ' . $problem::class . ': ' . mb_substr($problem->getMessage(), 0, 300, 'UTF-8');
+            // Secrets are hidden first, then the text is shortened, so a cut can never leave half a secret behind.
+            $text = 'collector: ' . $problem::class . ': ' . mb_substr($this->scrub($problem->getMessage()), 0, 300, 'UTF-8');
             if (is_callable($this->logger)) {
                 ($this->logger)($text);
             } else {
@@ -206,6 +209,40 @@ final class CollectorCommand
         $report = $this->services->replayer->replay((int) $arguments->option('snapshot'));
         $this->line('replayed: inserted=' . $report->inserted . ' updated=' . $report->updated . ' unchanged=' . $report->unchanged . ' withdrawn=' . $report->withdrawn);
         return self::EXIT_OK;
+    }
+
+    /**
+     * Hides secrets in an exception message before it is logged: known credential values, then every web address in
+     * the text loses its user info, its query string and its fragment (a provider key can sit in any of them).
+     *
+     * @param string $message The raw exception message.
+     * @return string The message that is safe to log.
+     */
+    private function scrub(string $message): string
+    {
+        $redactor = $this->redactor;
+        if ($redactor === null) {
+            $redactor = new Redactor();
+        }
+        // Known values first, wherever they appear. Docs: Redactor::text().
+        $clean = $redactor->text($message);
+        // Then every address: user info out, and the query and fragment cut off whole. Docs: https://www.php.net/manual/en/function.preg-replace-callback.php
+        $result = preg_replace_callback(
+            '~[a-z][a-z0-9+.\-]*://[^\s"\'<>]+~i',
+            static function (array $found) use ($redactor): string {
+                $address = $redactor->url($found[0]);
+                $cut = strcspn($address, '?#');
+                if ($cut < strlen($address)) {
+                    return substr($address, 0, $cut) . '?' . Redactor::MASK;
+                }
+                return $address;
+            },
+            $clean
+        );
+        if ($result === null) {
+            return Redactor::MASK; // the pattern failed: log nothing from the message
+        }
+        return $result;
     }
 
     /**

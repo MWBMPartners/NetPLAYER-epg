@@ -361,6 +361,26 @@ abstract class LegacyImporterContractTest extends TestCase
         self::assertStringContainsString('Morning Show description', (string) $resolved['data_json'], 'legacy still fills the description');
     }
 
+    /** A later export with a different programme at the same start never withdraws what an earlier export brought in. */
+    public function testALaterExportNeverWithdrawsAnEarlierListing(): void
+    {
+        $row = [
+            'stationID' => 'zeta1', 'showTitle' => 'Programme X', 'showDateStart' => '2026-12-01 20:00:00', 'showDateEnd' => '2026-12-01 21:00:00',
+            'showLastUpdate' => '2026-11-30 09:00:00',
+        ];
+        $this->importer(false)->run($this->reader([$row]), false);
+        $other = array_merge($row, ['showTitle' => 'Programme Y', 'showDateEnd' => '2026-12-01 20:30:00']);
+        $this->importer(false)->run($this->reader([$other]), false);
+        $start = LegacyTimes::utc('2026-12-01 20:00:00');
+        self::assertNotNull($start);
+        $rows = $this->gateway->fetchAll('SELECT `is_withdrawn` FROM `airing_sources` WHERE `start_at` = ?', [$start]);
+        self::assertCount(2, $rows, 'both programmes are kept');
+        foreach ($rows as $found) {
+            self::assertSame(0, (int) $found['is_withdrawn'], 'nothing is withdrawn');
+        }
+        self::assertSame(0, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM `airings` WHERE `start_at` = ? AND `status` <> ?', [$start, 'active']));
+    }
+
     /** Without the legacy source the import stops with a plain message. */
     public function testStopsWhenTheLegacySourceIsMissing(): void
     {
@@ -472,10 +492,14 @@ abstract class LegacyImporterContractTest extends TestCase
     }
 
     /**
+     * @param list<array<string, string|null>>|null $guide Guide rows to use instead of the standard made-up ones.
      * @return LegacyReader A made-up export that exercises every table, and several kinds of bad row.
      */
-    private function reader(): LegacyReader
+    private function reader(?array $guide = null): LegacyReader
     {
+        if ($guide === null) {
+            $guide = $this->guideRows();
+        }
         $svg = 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"></svg>');
         $png = 'data:image/png;base64,' . self::PNG;
         $tables = [
@@ -539,7 +563,7 @@ abstract class LegacyImporterContractTest extends TestCase
                 ['graphicsID' => '3', 'graphicsStationID' => 'nobody', 'graphicsType' => 'Logo', 'graphicsDataURI' => $png],
                 ['graphicsID' => '4', 'graphicsStationID' => 'orbitfm', 'graphicsType' => 'Icon', 'graphicsDataURI' => 'data:image/gif;base64,R0lGODlhAQABAAAAACw='],
             ],
-            LegacyTables::GUIDE => $this->guideRows(),
+            LegacyTables::GUIDE => $guide,
         ];
         return new ArrayLegacyReader($tables, ['tblUsers', 'tblStoreOrders']);
     }

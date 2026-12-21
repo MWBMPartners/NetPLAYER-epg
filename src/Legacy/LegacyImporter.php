@@ -7,8 +7,8 @@
  * - Only the tables on `LegacyTables::ALLOWED` are read, and only the columns this class names. Contact emails,
  *   ad-client ids, social links, geo points, stream and now-playing URLs are never read into the new database.
  * - Create-if-missing, never overwrite, never delete: a second run changes nothing. Guide rows already imported (same
- *   station, start and end) are left alone. The only way a row can leave the guide is the merge engine's soft
- *   "withdrawn" mark, and the importer groups rows so that cannot happen to rows of the same dump.
+ *   station, start and end) are left alone. The importer adds through `AdditiveGuideWriter`, so nothing it or an
+ *   earlier import wrote is ever withdrawn because a later export lacks it (D-021, D-023).
  * - A dry run does everything inside one transaction that is rolled back, and writes no files, so its figures are
  *   what a real run would do.
  * - The report holds counts and fixed reason codes only, never a value from a row.
@@ -22,7 +22,7 @@ namespace NetPlayerEpg\Legacy;
 
 use DateTimeZone;
 use InvalidArgumentException;
-use NetPlayerEpg\Collector\GuideWriter;
+use NetPlayerEpg\Collector\AdditiveGuideWriter;
 use NetPlayerEpg\Collector\NormalisedAiring;
 use NetPlayerEpg\Collector\ParsedDay;
 use NetPlayerEpg\Database\Clock;
@@ -106,7 +106,7 @@ final class LegacyImporter
      * @param ChannelRepository         $channels   Creates channels.
      * @param ChannelSourceMapRepository $channelMap Maps channels to the legacy source.
      * @param AiringRepository          $airings    Finds guide rows already imported.
-     * @param GuideWriter               $guide      Writes guide rows (the merge engine).
+     * @param AdditiveGuideWriter       $guide      Adds guide rows without withdrawing any (the merge engine).
      * @param FieldCatalog              $catalog    Checks field values.
      * @param LegacyLogoStore|null      $logos      Stores logos, or null to leave logos out.
      */
@@ -117,7 +117,7 @@ final class LegacyImporter
         private readonly ChannelRepository $channels,
         private readonly ChannelSourceMapRepository $channelMap,
         private readonly AiringRepository $airings,
-        private readonly GuideWriter $guide,
+        private readonly AdditiveGuideWriter $guide,
         private readonly FieldCatalog $catalog,
         private readonly ?LegacyLogoStore $logos,
     ) {
@@ -813,17 +813,13 @@ final class LegacyImporter
             return; // nothing new: change nothing
         }
         try {
-            $result = $this->guide->ingestDay($this->legacyId, $channelId, new ParsedDay($start, $start + 1, $airings), null, $observedAt);
+            $result = $this->guide->ingestDayAdditive($this->legacyId, $channelId, new ParsedDay($start, $start + 1, $airings), null, $observedAt);
         } catch (InvalidArgumentException $e) {
             $this->report->skip('guide', 'engine-refused');
             return;
         }
         $this->report->add('guide.created', $result->inserted);
         $this->report->add('guide.updated', $result->updated);
-        $this->report->add('guide.withdrawn', $result->withdrawn);
-        if ($result->withdrawn > 0) {
-            $this->report->note('Some legacy guide rows were marked withdrawn because a group of rows with the same start changed since an earlier run.');
-        }
     }
 
     // ---- small helpers ------------------------------------------------------------------------------------------

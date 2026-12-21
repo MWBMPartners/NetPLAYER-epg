@@ -21,6 +21,7 @@ use NetPlayerEpg\Collector\CollectorArguments;
 use NetPlayerEpg\Collector\CollectorCommand;
 use NetPlayerEpg\Collector\CollectorFactory;
 use NetPlayerEpg\Collector\CollectorServices;
+use NetPlayerEpg\Collector\MilliClock;
 use NetPlayerEpg\Collector\FetchStateStore;
 use NetPlayerEpg\Collector\GuideWriter;
 use NetPlayerEpg\Collector\Job;
@@ -696,6 +697,62 @@ abstract class CollectorRunContractTest extends CollectorDbTestCase
         self::assertSame("FAILED: SnapshotMissing\n", $this->read($out));
         self::assertCount(1, $logged); // the detail goes to the log, not to the screen
         self::assertStringContainsString('SnapshotMissing', $logged[0]);
+    }
+
+    /** A failure whose message quotes a provider address with a key never reaches the log with the key. */
+    public function testFailureLogNeverHoldsASecretFromTheMessage(): void
+    {
+        $built = $this->services(new FakeGuideWriter());
+        $throwing = new class implements MilliClock {
+            public function nowMs(): int
+            {
+                throw new RuntimeException('GET https://user:pw12345@api.example.invalid/day?apikey=SECRET123&day=2026-12-22#frag failed, token=SECRET123');
+            }
+
+            public function now(): int
+            {
+                return 0;
+            }
+        };
+        $services = new CollectorServices($built->gateway, $built->worker, $built->queue, $built->catalog, $built->allowed, $built->replayer, $throwing);
+        $out = $this->stream();
+        $logged = [];
+        $logger = static function (string $line) use (&$logged): void {
+            $logged[] = $line;
+        };
+        $code = (new CollectorCommand($services, $out, $logger, new Redactor(['SECRET123'])))->execute(CollectorArguments::parse(['run']));
+        self::assertSame(CollectorCommand::EXIT_PROBLEM, $code);
+        self::assertCount(1, $logged);
+        self::assertStringNotContainsString('SECRET123', $logged[0]);
+        self::assertStringNotContainsString('pw12345', $logged[0]);
+        self::assertStringContainsString('RuntimeException', $logged[0]);
+        self::assertStringNotContainsString('SECRET123', $this->read($out));
+    }
+
+    /** Even with no known secrets, an address in a message loses its query and user info. */
+    public function testFailureLogDropsAddressQueriesWithoutKnownSecrets(): void
+    {
+        $built = $this->services(new FakeGuideWriter());
+        $throwing = new class implements MilliClock {
+            public function nowMs(): int
+            {
+                throw new RuntimeException('failed: https://api.example.invalid/day?apikey=SECRET123');
+            }
+
+            public function now(): int
+            {
+                return 0;
+            }
+        };
+        $services = new CollectorServices($built->gateway, $built->worker, $built->queue, $built->catalog, $built->allowed, $built->replayer, $throwing);
+        $logged = [];
+        $logger = static function (string $line) use (&$logged): void {
+            $logged[] = $line;
+        };
+        (new CollectorCommand($services, $this->stream(), $logger))->execute(CollectorArguments::parse(['run']));
+        self::assertCount(1, $logged);
+        self::assertStringNotContainsString('SECRET123', $logged[0]);
+        self::assertStringContainsString('https://api.example.invalid/day', $logged[0]);
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
