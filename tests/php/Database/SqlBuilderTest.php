@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace NetPlayerEpg\Tests\Database;
 
-use LogicException;
 use NetPlayerEpg\Database\Blob;
 use NetPlayerEpg\Database\Engine;
 use NetPlayerEpg\Database\Exception\ConnectionException;
@@ -284,11 +283,15 @@ final class SqlBuilderTest extends TestCase
         }
     }
 
-    /** A valid engine with its extension reaches the "driver not built yet" stop. */
-    public function testFactoryStopsAtMissingDriver(): void
+    /** A mysql config missing its connection settings is refused without echoing values (the driver exists since step 4). */
+    public function testFactoryRefusesIncompleteMysqlConfig(): void
     {
-        $this->expectException(LogicException::class); // drivers come in steps 3 and 4
-        $this->expectExceptionMessage('driver not built yet');
-        GatewayFactory::fromConfig(['engine' => 'sqlite'], fn(string $name): bool => true);
+        $secret = 'Zx9-made-up-password'; // made-up secret
+        try {
+            GatewayFactory::fromConfig(['engine' => 'mysql', 'password' => $secret], fn(string $name): bool => true);
+            self::fail('Expected ConnectionException.'); // reached only on failure
+        } catch (ConnectionException $e) {
+            self::assertStringNotContainsString($secret, $e->getMessage()); // no password
+        }
     }
 }
