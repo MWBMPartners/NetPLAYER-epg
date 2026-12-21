@@ -11,6 +11,7 @@
             <!-- Abstract base class that driver tests extend; PHPUnit would warn about it. -->
             <exclude>tests/php/Database/GatewayContractTest.php</exclude>
             <exclude>tests/php/Database/Migration/MigrationRunnerContractTest.php</exclude>
+            <exclude>tests/php/Database/SeedContractTest.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

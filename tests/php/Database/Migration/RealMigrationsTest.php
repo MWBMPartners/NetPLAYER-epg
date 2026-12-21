@@ -1,6 +1,6 @@
 <?php
 /**
- * Runs the real migrations 0001 to 0006 (`_sql/migrations/`) on SQLite and on MySQL / MariaDB.
+ * Runs the real migrations 0001 to 0007 (`_sql/migrations/`) on SQLite and on MySQL / MariaDB.
  *
  * For each engine: `up`, then `verify` (must report no differences against `_sql/schema/schema.json`), then
  * `down` to 0, then `up` again and `verify` again. A channel code with capitals or spaces must be refused by the
@@ -34,7 +34,7 @@ final class RealMigrationsTest extends TestCase
     private const NOW = 1800000000;
 
     /** Every migration number, ascending. */
-    private const VERSIONS = [1, 2, 3, 4, 5, 6];
+    private const VERSIONS = [1, 2, 3, 4, 5, 6, 7];
 
     /** Tables the schema names, in an order that lets each one be dropped (children first). */
     private const DROP_ORDER = [
@@ -120,12 +120,13 @@ final class RealMigrationsTest extends TestCase
     /**
      * The database itself must refuse a channel code with capitals or spaces, and accept a valid one.
      *
-     * @param DatabaseGateway $gateway A database with migrations 0001 to 0006 applied.
+     * @param DatabaseGateway $gateway A database with migrations 0001 to 0007 applied.
      */
     private function assertCheckConstraints(DatabaseGateway $gateway): void
     {
+        // Migration 0007 already seeds `manual` and `legacy`, so this made-up source needs its own code.
         $sourceId = $gateway->insert('sources', [
-            'code' => 'manual',
+            'code' => 'made-up-source',
             'name' => 'Made-up manual source',
             'kind' => 'manual',
             'default_rank' => 0,
@@ -135,6 +136,8 @@ final class RealMigrationsTest extends TestCase
         ]);
         $validId = $gateway->insert('channels', $this->channelRow('demo-one.hd', $sourceId));
         self::assertGreaterThan(0, $validId, 'a valid channel code is accepted');
+        // Remove the test channel again, so the down migrations can drop the seeded sources it points at.
+        $gateway->delete('channels', ['id' => $validId]);
         try {
             $gateway->insert('channels', $this->channelRow('Bad Code', $sourceId)); // capitals and a space
             self::fail('the database accepted a channel code with capitals and a space');

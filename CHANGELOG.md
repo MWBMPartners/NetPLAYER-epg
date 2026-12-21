@@ -6,6 +6,7 @@ What has changed in pyEPG, newest first. Dates are UTC.
 
 ### Added
 - Project reset to a PHP-based system: project plan, goals, requirements, starting prompt, decision register (D-001 to D-017), source register skeleton, LLM Standing Rules copy, `_sql/_legacy/` ignored. See `docs/PROJECT-PLAN.md`.
+- Database layer: gateway with SQLite and MySQLi/MariaDB drivers, migration runner, migrations 0001 to 0007 (schema plus seed sources and settings), settings and source repositories ([#24](https://github.com/MWBMPartners/NetPLAYER-epg/issues/24), [#25](https://github.com/MWBMPartners/NetPLAYER-epg/issues/25), [#26](https://github.com/MWBMPartners/NetPLAYER-epg/issues/26), [#29](https://github.com/MWBMPartners/NetPLAYER-epg/issues/29)).
 - Automated checks (GitHub Actions): decision-register check (`bin/check-decisions.php`), PHP lint on 8.4/8.5/8.6, JSON syntax, gitleaks, PHPUnit on 8.4/8.5/8.6, PHPStan level 8, PHP_CodeSniffer, `composer audit` and a licence allowlist (`bin/check-licences.php`); Dependabot grouped into one pull request per ecosystem and target branch ([#12](https://github.com/MWBMPartners/NetPLAYER-epg/issues/12), [#15](https://github.com/MWBMPartners/NetPLAYER-epg/issues/15)).
 - Freely: look up the Freely network ID from a UK postcode (`getNetworkID`). Handles failures safely: it returns
   nothing rather than crashing or guessing. Not yet checked against the live site ([#7](https://github.com/MWBMPartners/pyEPG/issues/7)).
