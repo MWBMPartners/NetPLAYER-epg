@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "tables": {
+    "gadgets": {
+      "columns": {
+        "id": {
+          "type": "id",
+          "nullable": false
+        },
+        "code": {
+          "type": "key",
+          "nullable": false,
+          "length": 40
+        },
+        "name": {
+          "type": "str",
+          "nullable": false,
+          "length": 100
+        },
+        "tagline": {
+          "type": "str",
+          "nullable": true,
+          "length": 100
+        },
+        "created_at": {
+          "type": "unix",
+          "nullable": false
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "code"
+        ]
+      ],
+      "indexes": [],
+      "foreign_keys": []
+    },
+    "gadget_notes": {
+      "columns": {
+        "id": {
+          "type": "id",
+          "nullable": false
+        },
+        "gadget_id": {
+          "type": "ref",
+          "nullable": false
+        },
+        "note": {
+          "type": "text",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "id"
+      ],
+      "unique": [],
+      "indexes": [
+        [
+          "gadget_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "gadget_id"
+          ],
+          "references": "gadgets.id",
+          "cascade": true
+        }
+      ]
+    },
+    "schema_migrations": {
+      "columns": {
+        "version": {
+          "type": "int",
+          "nullable": false
+        },
+        "name": {
+          "type": "key",
+          "length": 100,
+          "nullable": false
+        },
+        "checksum": {
+          "type": "key",
+          "length": 64,
+          "nullable": false
+        },
+        "status": {
+          "type": "key",
+          "length": 10,
+          "nullable": false,
+          "check": "in:applying|applied"
+        },
+        "applied_at": {
+          "type": "unix",
+          "nullable": true
+        },
+        "duration_ms": {
+          "type": "int",
+          "nullable": true
+        }
+      },
+      "primary_key": [
+        "version"
+      ],
+      "unique": [],
+      "indexes": [],
+      "foreign_keys": []
+    }
+  }
+}

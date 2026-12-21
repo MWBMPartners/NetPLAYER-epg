@@ -399,4 +399,59 @@ abstract class GatewayContractTest extends TestCase
         }
         self::assertSame(1, (int) $this->gateway->fetchValue('SELECT 1')); // still usable
     }
+
+    /** A trusted script runs every statement, skips `--` lines, and keeps a semicolon that is not at a line end. */
+    public function testExecuteScriptRunsStatementsWithLiterals(): void
+    {
+        $script = "-- header comment; with a semicolon\n"
+            . "INSERT INTO widgets (code, name, score, note) VALUES ('s1', 'Script One', 1, 'a;b');\n"
+            . "\n"
+            . "-- another comment\n"
+            . "INSERT INTO widgets (code, name, score) VALUES ('s2', 'Script Two', 2)"; // no closing semicolon
+        $this->gateway->executeScript($script);
+        self::assertSame(2, $this->widgetCount());
+        self::assertSame('a;b', $this->gateway->fetchValue('SELECT `note` FROM `widgets` WHERE `code` = ?', ['s1']));
+    }
+
+    /** An empty or comment-only script does nothing. */
+    public function testExecuteScriptWithNothingToRun(): void
+    {
+        $this->gateway->executeScript('');
+        $this->gateway->executeScript("-- only a comment;\n\n");
+        self::assertSame(0, $this->widgetCount());
+    }
+
+    /** A script error maps through the normal exception mapping and keeps the statement text. */
+    public function testExecuteScriptMapsErrors(): void
+    {
+        $this->gateway->executeScript("INSERT INTO widgets (code, name, score) VALUES ('dup', 'D', 1);");
+        try {
+            $this->gateway->executeScript("INSERT INTO widgets (code, name, score) VALUES ('dup', 'D', 1);");
+            self::fail('Expected ConstraintViolationException.');
+        } catch (ConstraintViolationException $e) {
+            self::assertSame(ConstraintViolationException::KIND_UNIQUE, $e->kind());
+            self::assertStringContainsString('INSERT INTO widgets', $e->getMessage());
+        }
+        try {
+            $this->gateway->executeScript('SELEKT nonsense;');
+            self::fail('Expected QueryException.');
+        } catch (QueryException $e) {
+            self::assertStringContainsString('SELEKT nonsense', $e->getMessage());
+        }
+    }
+
+    /** The script stops at the first failing statement; later statements do not run. */
+    public function testExecuteScriptStopsAtFirstError(): void
+    {
+        $script = "INSERT INTO widgets (code, name, score) VALUES ('first', 'F', 1);\n"
+            . "INSERT INTO widgets (code, name, score) VALUES ('bad', 'B', -1);\n"
+            . "INSERT INTO widgets (code, name, score) VALUES ('third', 'T', 1);\n";
+        try {
+            $this->gateway->executeScript($script);
+            self::fail('Expected ConstraintViolationException.');
+        } catch (ConstraintViolationException $e) {
+            self::assertSame(ConstraintViolationException::KIND_CHECK, $e->kind());
+        }
+        self::assertSame(1, $this->widgetCount()); // only the first row went in
+    }
 }

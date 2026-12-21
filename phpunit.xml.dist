@@ -10,6 +10,7 @@
             <directory>tests/php</directory>
             <!-- Abstract base class that driver tests extend; PHPUnit would warn about it. -->
             <exclude>tests/php/Database/GatewayContractTest.php</exclude>
+            <exclude>tests/php/Database/Migration/MigrationRunnerContractTest.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

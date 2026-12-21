@@ -103,6 +103,18 @@ interface DatabaseGateway
      */
     public function transaction(callable $work): mixed;
 
+    /**
+     * Runs a trusted SQL script one statement at a time (statements end with a semicolon at a line end; lines
+     * starting with `--` are skipped; there is no quote-character check, so literals are allowed).
+     *
+     * ONLY for the migration runner and fixed driver set-up. Never pass it text that contains caller or user
+     * values: it has no placeholders and no checks. Errors are mapped like any other (the message holds the
+     * statement's SQL text, never bound values, because there are none).
+     *
+     * @param string $sql The script text.
+     */
+    public function executeScript(string $sql): void;
+
     /** Start a transaction. */
     public function beginTransaction(): void;
 

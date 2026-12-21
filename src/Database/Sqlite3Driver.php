@@ -263,6 +263,24 @@ final class Sqlite3Driver implements DatabaseGateway
     }
 
     /**
+     * Run a trusted SQL script one statement at a time. ONLY for the migration runner and fixed set-up: the
+     * script may contain literals and nothing is checked or bound (design section 3).
+     *
+     * @param string $sql The script text.
+     */
+    public function executeScript(string $sql): void
+    {
+        $db = $this->connection(); // the open connection
+        foreach (SqlScript::split($sql) as $statement) {
+            try {
+                $db->exec($statement); // run it; exceptions are on. Docs: https://www.php.net/manual/en/sqlite3.exec.php
+            } catch (Throwable) {
+                throw $this->mapError($statement); // map the engine's error; the original is not chained
+            }
+        }
+    }
+
+    /**
      * Run $work($this) in a transaction. Inside another transaction it becomes a savepoint. If the outermost
      * call fails with RetryableException, the whole closure is re-run up to three times after a random pause.
      *

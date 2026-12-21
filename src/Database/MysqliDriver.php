@@ -277,6 +277,26 @@ final class MysqliDriver implements DatabaseGateway
     }
 
     /**
+     * Run a trusted SQL script one statement at a time. ONLY for the migration runner and fixed set-up: the
+     * script may contain literals and nothing is checked or bound (design section 3).
+     *
+     * @param string $sql The script text.
+     */
+    public function executeScript(string $sql): void
+    {
+        try {
+            foreach (SqlScript::split($sql) as $statement) {
+                $this->exec($statement); // plain query; errors are mapped by exec()
+            }
+        } finally {
+            // DDL may have changed tables that cached statements refer to: start with a clean cache.
+            foreach (array_keys($this->statements) as $cached) {
+                $this->forget((string) $cached); // close and drop it
+            }
+        }
+    }
+
+    /**
      * Runs $work($this) in a transaction and returns its result.
      *
      * Nested calls use savepoints. The outermost call re-runs the closure (up to 3 more times, after a random
