@@ -25,6 +25,21 @@ jobs:
           php-version: '8.6'
       - run: php bin/check-decisions.php
 
+  source-register:
+    # The source register must stay well formed and match the provider notes in docs/sources/ (collector build step 2).
+    name: Source register
+    runs-on: ubuntu-latest
+    steps:
+      # Third-party actions are pinned to a full commit SHA (B11.6); the comment names the version.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          tools: composer
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist # the checker uses the Composer autoloader
+      - run: php bin/check-source-register.php
+
   php-lint:
     # Every PHP file must parse on PHP 8.4, 8.5 and 8.6 (B7.1.5).
     name: PHP lint (${{ matrix.php }})
