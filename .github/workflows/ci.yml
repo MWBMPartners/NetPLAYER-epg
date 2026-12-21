@@ -1,0 +1,60 @@
+# Continuous checks for NetPLAYER EPG (issue #15, standard B11).
+# Runs on every push and every pull request. Failing checks block merging
+# into protected branches once branch protection is on (issue #16).
+# Docs: https://docs.github.com/actions/writing-workflows
+name: CI
+
+on:
+  push: # every push to any branch
+  pull_request: # every pull request
+
+# Least privilege (B11.6): these jobs only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  decisions:
+    # The decision register must stay well formed and append-only (issue #12).
+    name: Decision register
+    runs-on: ubuntu-latest
+    steps:
+      # Third-party actions are pinned to a full commit SHA (B11.6); the comment names the version.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+      - run: php bin/check-decisions.php
+
+  php-lint:
+    # Every PHP file must parse on PHP 8.4, 8.5 and 8.6 (B7.1.5).
+    name: PHP lint (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+      - name: php -l on every PHP file
+        run: |
+          set -euo pipefail
+          # Lint all tracked .php files; exits non-zero on the first parse error.
+          git ls-files -z '*.php' | xargs -0 -r -n1 php -l
+
+  json-valid:
+    # Every tracked JSON file must be valid JSON.
+    name: JSON syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+      - name: Parse every .json file
+        run: |
+          set -euo pipefail
+          # json_decode with JSON_THROW_ON_ERROR fails the step on any syntax error.
+          git ls-files -z '*.json' | xargs -0 -r -n1 php -r 'json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR); echo "ok ", $argv[1], PHP_EOL;'

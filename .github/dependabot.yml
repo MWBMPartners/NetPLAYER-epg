@@ -1,0 +1,18 @@
+# Dependency and security updates (rule A19): ONE grouped pull request per
+# ecosystem and target branch, so update PRs never race each other.
+# Docs: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  - package-ecosystem: github-actions # the pinned actions in .github/workflows
+    directory: /
+    target-branch: alpha # updates are proposed against alpha, never main
+    schedule:
+      interval: weekly
+    groups:
+      all-actions:
+        applies-to: version-updates
+        patterns: ['*']
+      all-actions-security:
+        applies-to: security-updates
+        patterns: ['*']
+  # The composer ecosystem is added when composer.json exists (issue #24 onwards).
