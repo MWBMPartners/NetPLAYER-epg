@@ -58,3 +58,22 @@ jobs:
           set -euo pipefail
           # json_decode with JSON_THROW_ON_ERROR fails the step on any syntax error.
           git ls-files -z '*.json' | xargs -0 -r -n1 php -r 'json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR); echo "ok ", $argv[1], PHP_EOL;'
+
+  secrets-scan:
+    # Leaked-secret scan over the full git history (B4, B11). Uses the free gitleaks
+    # command-line program, not the paid GitHub Action. The download is pinned to a
+    # version and checked against a fixed SHA-256, so a swapped file fails the job.
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history, so old commits are scanned too
+      - name: Install gitleaks 8.30.1 (checksum verified)
+        run: |
+          set -euo pipefail
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: Scan
+        run: ./gitleaks git --redact --verbose . # --redact keeps any finding out of the log
