@@ -31,10 +31,17 @@ In the host's control panel (cPanel: **Cron Jobs**), add one job that runs every
 | `php bin/collector.php status` | Which providers may run (and why not), job counts, dead letters waiting for a person. |
 | `php bin/collector.php enqueue --source=CODE --channel=CODE --day=YYYY-MM-DD [--by=NAME]` | "Run now": queues one urgent job. It still obeys every pacing and politeness rule, and at most `collector.run_now_per_hour` (30) are accepted per hour. Also `--kind=discover --channel=CODE` and `--kind=gap_scan`. |
 | `php bin/collector.php replay --snapshot=ID` | Re-processes one stored reply with no network, for testing a parser fix. |
+| `php bin/collector.php dead-letters list [--limit=N] [--after=ID]` | Shows the failed jobs waiting for a person, oldest first (up to 50 by default, at most 500): id, kind, provider id, channel id, day, attempts, when it failed and a short error text. The error text is shortened to 120 characters and has secrets and web-address queries hidden. `--after=ID` gives the next page. |
+| `php bin/collector.php dead-letters requeue ID [--by=NAME]` | Puts one failed job back in the queue as a new job with fresh attempts (priority just after "run now"), and marks the dead letter *requeued*. If the same work is already queued it joins that job instead. Refused (and nothing changes) when the provider already has the most queued jobs allowed, or the dead letter is missing or already dealt with. |
+| `php bin/collector.php dead-letters discard ID [--by=NAME]` | Closes one failed job without queueing anything (use it when the work is no longer wanted). The row is kept, marked *discarded* with who and when. |
+
+A *dead letter* is a job that failed for good (it ran out of attempts, or can never work as it is). Nothing deletes one: requeue and discard only mark how a person dealt with it. `--by` is the name recorded as who did it (default `collector-cli`, at most 100 characters).
 
 Exit codes: `0` fine (a busy lock counts as fine), `1` the command ran but needs attention, `2` bad command line, `3` the collector refused to start (settings missing or still the examples, register unreadable, database unreachable).
 
-The tool prints counts and short codes only. It never prints a secret, a reply body or an error message; a failure shows only the kind of error, and the detail goes to the PHP error log.
+The tool prints counts and short codes only. It never prints a secret, a reply body or an exception message; a failure shows only the kind of error, and the detail goes to the PHP error log (secrets and the query part of web addresses are hidden first). The one place stored error text is shown is `dead-letters list`, shortened and redacted as described above.
+
+Stored error text (`jobs.last_error` and dead letters) is also redacted when it is written: every web address in it loses its user info, query and fragment, and any known credential value is masked. Until the encrypted secrets store exists (issues #22 and #61) the collector knows no credential values, so only the web-address rule is in force; once the store exists, its values are masked wherever they appear.
 
 ## The off switches
 - **Admin switch:** `sources.is_enabled`, flipped from the dashboard (#62).

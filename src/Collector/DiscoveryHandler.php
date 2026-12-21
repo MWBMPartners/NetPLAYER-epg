@@ -38,6 +38,7 @@ final class DiscoveryHandler implements JobHandler
      * @param SnapshotStore              $store    Marks snapshots as parsed.
      * @param CircuitBreaker             $breaker  Counts a garbled reply as a failure.
      * @param MilliClock                 $clock    Time.
+     * @param Redactor                   $redactor Hides secrets in any message before it becomes a job result (#102).
      */
     public function __construct(
         private readonly ProviderCatalog $catalog, // usable providers
@@ -48,7 +49,8 @@ final class DiscoveryHandler implements JobHandler
         private readonly DatabaseGateway $gateway, // database
         private readonly SnapshotStore $store, // snapshots
         private readonly CircuitBreaker $breaker, // breaker
-        private readonly MilliClock $clock // time
+        private readonly MilliClock $clock, // time
+        private readonly Redactor $redactor // secret hiding
     ) {
     }
 
@@ -180,7 +182,8 @@ final class DiscoveryHandler implements JobHandler
      */
     private function shorten(string $text): string
     {
-        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $text);
+        // Secrets and address queries go first, so the cut below can never leave half a secret behind (#102).
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $this->redactor->message($text));
         if ($clean === null) {
             $clean = '';
         }

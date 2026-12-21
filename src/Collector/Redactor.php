@@ -171,6 +171,40 @@ final class Redactor
     }
 
     /**
+     * Makes free text that may quote data safe to store or log (an exception message, a job error): known credential
+     * values are hidden wherever they appear, and every web address in the text loses its user info, its query string
+     * and its fragment (a provider key can sit in any of them, and a key the redactor does not know by name still goes).
+     *
+     * Redact BEFORE shortening, so a cut can never leave half a secret behind.
+     *
+     * @param string $text Any text that may quote an address or a secret.
+     * @return string The text that is safe to store or log.
+     */
+    public function message(string $text): string
+    {
+        // Known values first, wherever they appear.
+        $clean = $this->text($text);
+        // Then every address: user info out, and the query and fragment cut off whole. Docs: https://www.php.net/manual/en/function.preg-replace-callback.php
+        $result = preg_replace_callback(
+            '~[a-z][a-z0-9+.\-]*://[^\s"\'<>]+~i',
+            function (array $found): string {
+                $address = $this->url($found[0]);
+                $cut = strcspn($address, '?#');
+                if ($cut < strlen($address)) {
+                    return substr($address, 0, $cut) . '?' . self::MASK;
+                }
+                return $address;
+            },
+            $clean
+        );
+        // The pattern failed: keep nothing from the text.
+        if ($result === null) {
+            return self::MASK;
+        }
+        return $result;
+    }
+
+    /**
      * Replaces every known credential value in free text.
      *
      * @param string $text Any text that may be logged or stored.

@@ -24,6 +24,7 @@ use NetPlayerEpg\Collector\ParsedDay;
 use NetPlayerEpg\Collector\ParsedDayInvalid;
 use NetPlayerEpg\Collector\Provider;
 use NetPlayerEpg\Collector\ProviderCapabilities;
+use RuntimeException;
 
 /**
  * Test double for `Provider`.
@@ -93,6 +94,10 @@ final class FakeDayProvider implements Provider
         foreach (explode("\n", trim($bodies->get('day'))) as $line) {
             if ($line === '') {
                 continue;
+            }
+            if ($line === 'LEAKY') {
+                // An adapter whose own message quotes an address with a made-up key and password (issue #102).
+                throw new RuntimeException('cannot read https://user:pw9secret@' . self::HOST . '/day?apikey=LEAKKEY99&x=1#frag');
             }
             if ($line === 'GARBLED') {
                 throw new ParsedDayInvalid('The made-up reply is garbled.');

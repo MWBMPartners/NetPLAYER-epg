@@ -35,6 +35,25 @@ final class CollectorArgumentsTest extends TestCase
         self::assertSame('12', CollectorArguments::parse(['replay', '--snapshot=12'])->option('snapshot'));
     }
 
+    /** The dead-letters command takes an action, and an id for requeue and discard. */
+    public function testDeadLettersCommands(): void
+    {
+        $list = CollectorArguments::parse(['dead-letters', 'list', '--limit=20', '--after=7']);
+        self::assertSame('dead-letters', $list->command);
+        self::assertSame('list', $list->subcommand);
+        self::assertNull($list->targetId);
+        self::assertSame('20', $list->option('limit'));
+        self::assertSame('7', $list->option('after'));
+        $requeue = CollectorArguments::parse(['dead-letters', 'requeue', '42', '--by=Alex']);
+        self::assertSame('requeue', $requeue->subcommand);
+        self::assertSame(42, $requeue->targetId);
+        self::assertSame('Alex', $requeue->option('by'));
+        $discard = CollectorArguments::parse(['dead-letters', 'discard', '9']);
+        self::assertSame('discard', $discard->subcommand);
+        self::assertSame(9, $discard->targetId);
+        self::assertNull(CollectorArguments::parse(['status'])->subcommand);
+    }
+
     /**
      * @return array<string, array{0: list<string>}> Command lines that must be refused.
      */
@@ -56,6 +75,19 @@ final class CollectorArgumentsTest extends TestCase
             'replay without id' => [['replay']],
             'replay with text id' => [['replay', '--snapshot=abc']],
             'replay with zero' => [['replay', '--snapshot=0']],
+            'dead-letters alone' => [['dead-letters']],
+            'dead-letters unknown action' => [['dead-letters', 'purge']],
+            'requeue without id' => [['dead-letters', 'requeue']],
+            'requeue with text id' => [['dead-letters', 'requeue', 'abc']],
+            'discard with zero' => [['dead-letters', 'discard', '0']],
+            'discard with option as id' => [['dead-letters', 'discard', '--by=Alex']],
+            'list with an id' => [['dead-letters', 'list', '5']],
+            'list with by' => [['dead-letters', 'list', '--by=Alex']],
+            'requeue with limit' => [['dead-letters', 'requeue', '5', '--limit=3']],
+            'limit zero' => [['dead-letters', 'list', '--limit=0']],
+            'limit too big' => [['dead-letters', 'list', '--limit=501']],
+            'after not a number' => [['dead-letters', 'list', '--after=x']],
+            'by too long' => [['dead-letters', 'requeue', '5', '--by=' . str_repeat('a', 101)]],
         ];
     }
 

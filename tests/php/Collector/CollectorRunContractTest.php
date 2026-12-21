@@ -20,7 +20,15 @@ use NetPlayerEpg\Collector\CircuitBreaker;
 use NetPlayerEpg\Collector\CollectorArguments;
 use NetPlayerEpg\Collector\CollectorCommand;
 use NetPlayerEpg\Collector\CollectorFactory;
+use NetPlayerEpg\Collector\ChannelMapping;
 use NetPlayerEpg\Collector\CollectorServices;
+use NetPlayerEpg\Collector\DayIngestor;
+use NetPlayerEpg\Collector\FetchedBodies;
+use NetPlayerEpg\Collector\NoCredentials;
+use NetPlayerEpg\Collector\ParsedDayInvalid;
+use NetPlayerEpg\Collector\ParsedDayValidator;
+use NetPlayerEpg\Epg\FieldCatalog;
+use NetPlayerEpg\Tests\Collector\Support\ArrayCredentialSource;
 use NetPlayerEpg\Collector\MilliClock;
 use NetPlayerEpg\Collector\FetchStateStore;
 use NetPlayerEpg\Collector\GuideWriter;
@@ -755,6 +763,242 @@ abstract class CollectorRunContractTest extends CollectorDbTestCase
         self::assertStringContainsString('https://api.example.invalid/day', $logged[0]);
     }
 
+    // ---- dead-letters command (issue #100) ----------------------------------------------------------------------
+
+    /** `dead-letters list` shows the open ones, `discard` closes one, `requeue` makes a fresh job, and each is final. */
+    public function testDeadLettersListRequeueAndDiscard(): void
+    {
+        $services = $this->services(new FakeGuideWriter());
+        $first = $this->buryOne('2026-12-01', 'first failure');
+        $second = $this->buryOne('2026-12-02', 'second failure');
+        $out = $this->stream();
+        self::assertSame(CollectorCommand::EXIT_OK, (new CollectorCommand($services, $out))->execute(CollectorArguments::parse(['dead-letters', 'list'])));
+        $text = $this->read($out);
+        self::assertStringContainsString((string) $first . ' | fetch_day | ' . $this->sourceId, $text);
+        self::assertStringContainsString('2026-12-01', $text);
+        self::assertStringContainsString('first failure', $text);
+        self::assertStringContainsString('second failure', $text);
+        // Paging: a page of one says where the next one starts.
+        $page = $this->stream();
+        (new CollectorCommand($services, $page))->execute(CollectorArguments::parse(['dead-letters', 'list', '--limit=1']));
+        $pageText = $this->read($page);
+        self::assertStringContainsString('first failure', $pageText);
+        self::assertStringNotContainsString('second failure', $pageText);
+        self::assertStringContainsString('--after=' . $first, $pageText);
+        // Discard closes the first one and queues nothing.
+        $discard = $this->stream();
+        self::assertSame(CollectorCommand::EXIT_OK, (new CollectorCommand($services, $discard))->execute(CollectorArguments::parse(['dead-letters', 'discard', (string) $first, '--by=Alex'])));
+        self::assertStringContainsString('discarded: dead letter ' . $first, $this->read($discard));
+        $row = $this->gateway->fetchOne('SELECT `resolution`, `resolved_by` FROM `dead_letters` WHERE `id` = ?', [$first]);
+        self::assertNotNull($row);
+        self::assertSame('discarded', $row['resolution']);
+        self::assertSame('Alex', $row['resolved_by']);
+        self::assertSame(0, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM `jobs` WHERE `status` = ?', ['queued']));
+        // A second discard of the same one is refused, and changes nothing.
+        $again = $this->stream();
+        self::assertSame(CollectorCommand::EXIT_PROBLEM, (new CollectorCommand($services, $again))->execute(CollectorArguments::parse(['dead-letters', 'discard', (string) $first])));
+        self::assertStringContainsString('REFUSED', $this->read($again));
+        // Requeue makes a new queued job and resolves the letter.
+        $requeue = $this->stream();
+        self::assertSame(CollectorCommand::EXIT_OK, (new CollectorCommand($services, $requeue))->execute(CollectorArguments::parse(['dead-letters', 'requeue', (string) $second])));
+        self::assertStringContainsString('requeued: dead letter ' . $second . ' is now job ', $this->read($requeue));
+        self::assertSame(1, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM `jobs` WHERE `status` = ? AND `target_day` = ? AND `attempts` = ?', ['queued', '2026-12-02', 0]));
+        self::assertSame('requeued', $this->gateway->fetchValue('SELECT `resolution` FROM `dead_letters` WHERE `id` = ?', [$second]));
+        self::assertSame('collector-cli', $this->gateway->fetchValue('SELECT `resolved_by` FROM `dead_letters` WHERE `id` = ?', [$second]));
+        // Nothing is open any more.
+        $empty = $this->stream();
+        (new CollectorCommand($services, $empty))->execute(CollectorArguments::parse(['dead-letters', 'list']));
+        self::assertStringContainsString('No dead letters are waiting.', $this->read($empty));
+        // An id that does not exist is refused.
+        $missing = $this->stream();
+        self::assertSame(CollectorCommand::EXIT_PROBLEM, (new CollectorCommand($services, $missing))->execute(CollectorArguments::parse(['dead-letters', 'requeue', '99999'])));
+    }
+
+    /** The list prints only shortened text with secrets hidden, even when an old row was stored unredacted. */
+    public function testDeadLetterListShowsOnlyRedactedShortText(): void
+    {
+        $services = $this->services(new FakeGuideWriter());
+        $raw = "boom\r\nGET https://user:pw777@feed.test.invalid/day?apikey=LISTKEY55&x=1#frag " . str_repeat('long text ', 60);
+        $this->buryOne('2026-12-03', $raw);
+        $out = $this->stream();
+        (new CollectorCommand($services, $out))->execute(CollectorArguments::parse(['dead-letters', 'list']));
+        $text = $this->read($out);
+        self::assertStringNotContainsString('LISTKEY55', $text);
+        self::assertStringNotContainsString('pw777', $text);
+        self::assertStringContainsString('feed.test.invalid/day?' . Redactor::MASK, $text);
+        self::assertStringNotContainsString("\r", $text);
+        // One header line plus one row: the error text did not add lines, and it was cut to 120 characters.
+        self::assertCount(2, explode("\n", trim($text)));
+        $row = explode(' | ', trim(explode("\n", trim($text))[1]));
+        self::assertLessThanOrEqual(120, mb_strlen($row[7], 'UTF-8'));
+    }
+
+    /** A requeue is refused, and changes nothing, while the provider's queue is full. */
+    public function testDeadLetterRequeueRefusedWhenTheQueueIsFull(): void
+    {
+        $services = $this->services(new FakeGuideWriter());
+        $letter = $this->buryOne('2026-12-04', 'failed');
+        $this->settings->set('collector.max_queued_per_source', 1, 'test');
+        $this->queue->enqueue(new JobSpec(JobSpec::KIND_FETCH_DAY, $this->sourceId, null, '2026-12-05', 100, null), self::NOW);
+        $out = $this->stream();
+        self::assertSame(CollectorCommand::EXIT_PROBLEM, (new CollectorCommand($services, $out))->execute(CollectorArguments::parse(['dead-letters', 'requeue', (string) $letter])));
+        self::assertStringContainsString('queue_cap', $this->read($out));
+        self::assertNull($this->gateway->fetchValue('SELECT `resolved_at` FROM `dead_letters` WHERE `id` = ?', [$letter]));
+        self::assertSame(1, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM `jobs` WHERE `status` = ?', ['queued']));
+    }
+
+    // ---- secrets never reach the database (issues #102 and #103) -------------------------------------------------
+
+    /** A secret address in an exception, a bury, a retry or a deferral never reaches `jobs` or `dead_letters`. */
+    public function testWorkerErrorTextNeverHoldsASecretAddress(): void
+    {
+        $this->settings->set('collector.max_attempts', 1, 'test');
+        $secretText = 'GET https://user:pw5555@feed.test.invalid/day?apikey=DBKEY123&day=1#frag failed';
+        $throwing = new class ($secretText) implements JobHandler {
+            public function __construct(private readonly string $text)
+            {
+            }
+
+            public function handle(Job $job, int $deadlineMs): JobResult
+            {
+                throw new RuntimeException($this->text);
+            }
+        };
+        $burying = new class ($secretText) implements JobHandler {
+            public function __construct(private readonly string $text)
+            {
+            }
+
+            public function handle(Job $job, int $deadlineMs): JobResult
+            {
+                return JobResult::bury($this->text);
+            }
+        };
+        $retrying = new class ($secretText) implements JobHandler {
+            public function __construct(private readonly string $text)
+            {
+            }
+
+            public function handle(Job $job, int $deadlineMs): JobResult
+            {
+                return JobResult::retryLater($this->text);
+            }
+        };
+        $deferring = new class ($secretText) implements JobHandler {
+            public function __construct(private readonly string $text)
+            {
+            }
+
+            public function handle(Job $job, int $deadlineMs): JobResult
+            {
+                return JobResult::defer($this->text, 1797811200 + 600);
+            }
+        };
+        $kinds = [$throwing, $burying, $retrying, $deferring];
+        $day = 1;
+        foreach ($kinds as $handler) {
+            $this->queue->enqueue(new JobSpec(JobSpec::KIND_FETCH_DAY, $this->sourceId, null, '2026-12-1' . $day, 100, null), self::NOW);
+            $this->manualWorker([JobSpec::KIND_FETCH_DAY => $handler])->run($this->clock->nowMs());
+            $day++;
+        }
+        $texts = [];
+        foreach ($this->gateway->fetchAll('SELECT `last_error` FROM `jobs`') as $row) {
+            $texts[] = (string) $row['last_error'];
+        }
+        foreach ($this->gateway->fetchAll('SELECT `last_error` FROM `dead_letters`') as $row) {
+            $texts[] = (string) $row['last_error'];
+        }
+        self::assertGreaterThanOrEqual(5, count($texts)); // four jobs and at least one dead letter
+        foreach ($texts as $text) {
+            self::assertStringNotContainsString('DBKEY123', $text);
+            self::assertStringNotContainsString('pw5555', $text);
+            self::assertStringNotContainsString('frag', $text);
+        }
+        self::assertStringContainsString('feed.test.invalid/day?' . Redactor::MASK, implode("\n", $texts));
+    }
+
+    /** A message quoted by an adapter reaches neither the job's error text nor the dead letter with its key (whole run). */
+    public function testAdapterMessageSecretNeverReachesTheDatabase(): void
+    {
+        $channel = $this->mappedChannel('c1', 'ref1');
+        $services = $this->services(new FakeGuideWriter());
+        $job = $this->enqueueDay($channel, self::TODAY);
+        $this->scriptDay('ref1', self::TODAY, "LEAKY\n");
+        $services->worker->run($this->clock->nowMs());
+        $error = (string) $this->gateway->fetchValue('SELECT `last_error` FROM `jobs` WHERE `id` = ?', [$job]);
+        self::assertStringContainsString('garbled reply', $error);
+        self::assertStringNotContainsString('LEAKKEY99', $error);
+        self::assertStringNotContainsString('pw9secret', $error);
+    }
+
+    /** The shared day ingestor hides secrets in an adapter's message before it throws (it does not rely on the worker). */
+    public function testDayIngestorRedactsTheAdapterMessage(): void
+    {
+        $ingestor = new DayIngestor(new ParsedDayValidator(new FieldCatalog()), new FakeGuideWriter(), $this->gateway, $this->settings, new Redactor(['plainsecret1']));
+        $channel = $this->mappedChannel('c1', 'ref1');
+        try {
+            $ingestor->ingest(new FakeDayProvider('prov-a', 0), $this->sourceId, new ChannelMapping($channel, 'c1', 'ref1'), self::TODAY, new FetchedBodies(['day' => "LEAKY\n"]), null, self::NOW);
+            self::fail('The leaky adapter message should have been refused.');
+        } catch (ParsedDayInvalid $invalid) {
+            self::assertStringNotContainsString('LEAKKEY99', $invalid->getMessage());
+            self::assertStringNotContainsString('pw9secret', $invalid->getMessage());
+            self::assertStringContainsString(FakeDayProvider::HOST . '/day?' . Redactor::MASK, $invalid->getMessage());
+        }
+    }
+
+    /** A credential value the source holds is masked in the command-line failure log even with no address around it. */
+    public function testBareCredentialValueIsMaskedInTheCliErrorLog(): void
+    {
+        $source = new ArrayCredentialSource(['provider_api_key' => 'bare-secret-value-77']);
+        $built = $this->servicesWithCredentials($source);
+        self::assertNotNull($built->redactor);
+        $throwing = new class implements MilliClock {
+            public function nowMs(): int
+            {
+                throw new RuntimeException('provider said: invalid key bare-secret-value-77 (no address here)');
+            }
+
+            public function now(): int
+            {
+                return 0;
+            }
+        };
+        $services = new CollectorServices($built->gateway, $built->worker, $built->queue, $built->catalog, $built->allowed, $built->replayer, $throwing, $built->redactor);
+        $logged = [];
+        $logger = static function (string $line) use (&$logged): void {
+            $logged[] = $line;
+        };
+        // No redactor is passed to the command: it takes the one the factory built from the credential source.
+        $out = $this->stream();
+        $code = (new CollectorCommand($services, $out, $logger))->execute(CollectorArguments::parse(['run']));
+        self::assertSame(CollectorCommand::EXIT_PROBLEM, $code);
+        self::assertCount(1, $logged);
+        self::assertStringNotContainsString('bare-secret-value-77', $logged[0]);
+        self::assertStringContainsString(Redactor::MASK, $logged[0]);
+        self::assertStringNotContainsString('bare-secret-value-77', $this->read($out));
+        // Control: the empty source (the default until the secrets store exists) knows no value, so nothing is masked.
+        self::assertSame([], (new NoCredentials())->knownSecretValues());
+        self::assertSame(['bare-secret-value-77'], $source->knownSecretValues());
+    }
+
+    /** The redactor built from the credential source masks a bare value in the error text the worker stores. */
+    public function testBareCredentialValueIsMaskedInStoredErrors(): void
+    {
+        $built = $this->servicesWithCredentials(new ArrayCredentialSource(['provider_api_key' => 'bare-secret-value-77']));
+        $handler = new class implements JobHandler {
+            public function handle(Job $job, int $deadlineMs): JobResult
+            {
+                throw new RuntimeException('provider said: invalid key bare-secret-value-77');
+            }
+        };
+        $worker = $this->manualWorker([JobSpec::KIND_FETCH_DAY => $handler], $built->redactor);
+        $job = (int) $this->queue->enqueue(new JobSpec(JobSpec::KIND_FETCH_DAY, $this->sourceId, null, '2026-12-01', 100, null), self::NOW)->jobId;
+        $worker->run($this->clock->nowMs());
+        $error = (string) $this->gateway->fetchValue('SELECT `last_error` FROM `jobs` WHERE `id` = ?', [$job]);
+        self::assertStringContainsString('invalid key ' . Redactor::MASK, $error);
+        self::assertStringNotContainsString('bare-secret-value-77', $error);
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     /**
@@ -805,13 +1049,65 @@ abstract class CollectorRunContractTest extends CollectorDbTestCase
     }
 
     /**
+     * Queues a day job, claims it and buries it with the given text, so a dead letter exists.
+     *
+     * @param string $day   The schedule day.
+     * @param string $error The raw error text to bury it with.
+     * @return int The dead-letter id.
+     */
+    private function buryOne(string $day, string $error): int
+    {
+        $this->queue->enqueue(new JobSpec(JobSpec::KIND_FETCH_DAY, $this->sourceId, null, $day, 100, null), self::NOW);
+        $job = $this->queue->claimNext([$this->sourceId], 'bury-worker', self::NOW, 60);
+        self::assertNotNull($job);
+        return $this->queue->bury($job, $error, self::NOW);
+    }
+
+    /**
+     * Same as services() but with a credential source that holds secret values.
+     *
+     * @param ArrayCredentialSource $credentials The made-up credentials.
+     * @return CollectorServices The built parts.
+     */
+    private function servicesWithCredentials(ArrayCredentialSource $credentials): CollectorServices
+    {
+        $config = [
+            'contact_url' => 'https://guide-team.org/bot',
+            'contact_mailbox' => 'epg@guide-team.org',
+            'register_path' => $this->writeRegister(true),
+            'snapshot_root' => $this->folder . DIRECTORY_SEPARATOR . 'snap',
+            'disabled_providers_file' => $this->folder . DIRECTORY_SEPARATOR . 'disabled-providers.txt',
+        ];
+        return (new CollectorFactory(
+            $this->gateway,
+            $config,
+            $this->folder,
+            $this->transport,
+            new FakeResolver([FakeDayProvider::HOST => [self::IP]]),
+            $this->clock,
+            $this->sleeper,
+            new Randomizer(new Mt19937(11)),
+            $credentials,
+            null,
+            new FakeGuideWriter(),
+            [new FakeDayProvider('prov-a', 0)],
+            0,
+            'test-worker'
+        ))->build();
+    }
+
+    /**
      * Builds a worker by hand, so a test can give it its own handlers.
      *
      * @param array<string, JobHandler> $handlers Handlers by job kind.
+     * @param Redactor|null             $redactor The secret hider, or null for one that knows no value.
      * @return Worker The worker, with no start-up wait.
      */
-    private function manualWorker(array $handlers): Worker
+    private function manualWorker(array $handlers, ?Redactor $redactor = null): Worker
     {
+        if ($redactor === null) {
+            $redactor = new Redactor();
+        }
         $catalog = $this->catalog();
         $state = new SourceStateStore($this->gateway, $this->clock);
         $bucket = new TokenBucket($this->gateway, $state);
@@ -834,7 +1130,7 @@ abstract class CollectorRunContractTest extends CollectorDbTestCase
             $this->clock,
             $this->sleeper,
             $random,
-            new Redactor(),
+            $redactor,
             $handlers,
             'test-worker',
             0

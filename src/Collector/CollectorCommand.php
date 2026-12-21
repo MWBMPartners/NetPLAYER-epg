@@ -50,6 +50,16 @@ final class CollectorCommand
     private const DEFAULT_ACTOR = 'collector-cli';
 
     /**
+     * Rows `dead-letters list` shows when `--limit` is not given.
+     */
+    private const LIST_DEFAULT_LIMIT = 50;
+
+    /**
+     * Longest error text `dead-letters list` prints, in characters.
+     */
+    private const LIST_ERROR_CHARS = 120;
+
+    /**
      * @param CollectorServices $services The built parts.
      * @param resource          $out      Where normal output goes.
      * @param callable|null     $logger   Receives one text line for the PHP error log when a command fails (default: `error_log`).
@@ -78,6 +88,9 @@ final class CollectorCommand
             }
             if ($arguments->command === 'enqueue') {
                 return $this->enqueue($arguments);
+            }
+            if ($arguments->command === 'dead-letters') {
+                return $this->deadLetters($arguments);
             }
             return $this->replay($arguments);
         } catch (Throwable $problem) {
@@ -201,6 +214,106 @@ final class CollectorCommand
     }
 
     /**
+     * `dead-letters list`, `requeue ID` and `discard ID` (issue #100). Output is counts, ids and a short redacted
+     * error text, never a stored body or a full address.
+     *
+     * @param CollectorArguments $arguments The command line.
+     * @return int Exit code.
+     */
+    private function deadLetters(CollectorArguments $arguments): int
+    {
+        $repository = new DeadLetterRepository($this->services->gateway, $this->services->queue);
+        if ($arguments->subcommand === 'list') {
+            return $this->listDeadLetters($repository, $arguments);
+        }
+        $id = (int) $arguments->targetId;
+        $actor = $arguments->option('by');
+        if ($actor === null) {
+            $actor = self::DEFAULT_ACTOR;
+        }
+        $now = $this->services->clock->now();
+        try {
+            if ($arguments->subcommand === 'requeue') {
+                $jobId = $repository->requeue($id, $actor, $now);
+                $this->line('requeued: dead letter ' . $id . ' is now job ' . $jobId);
+                return self::EXIT_OK;
+            }
+            $repository->discard($id, $actor, $now);
+            $this->line('discarded: dead letter ' . $id);
+            return self::EXIT_OK;
+        } catch (DeadLetterNotOpen) {
+            $this->line('REFUSED: dead letter ' . $id . ' does not exist or is already resolved.');
+            return self::EXIT_PROBLEM;
+        } catch (RequeueRefused $refused) {
+            // The reason is one of our own short codes (queue_cap), never data.
+            $this->line('REFUSED: the job could not be queued again (' . $refused->reason() . '); the dead letter stays open.');
+            return self::EXIT_PROBLEM;
+        } catch (InvalidArgumentException) {
+            $this->line('REFUSED: --by must be 1 to 100 characters.');
+            return self::EXIT_USAGE;
+        }
+    }
+
+    /**
+     * @param DeadLetterRepository $repository The dead letters.
+     * @param CollectorArguments   $arguments  The command line (`--limit`, `--after`).
+     * @return int Exit code.
+     */
+    private function listDeadLetters(DeadLetterRepository $repository, CollectorArguments $arguments): int
+    {
+        $limit = self::LIST_DEFAULT_LIMIT;
+        if ($arguments->option('limit') !== null) {
+            $limit = (int) $arguments->option('limit');
+        }
+        $after = 0;
+        if ($arguments->option('after') !== null) {
+            $after = (int) $arguments->option('after');
+        }
+        $letters = $repository->listOpen($limit, $after);
+        if ($letters === []) {
+            $this->line('No dead letters are waiting.');
+            return self::EXIT_OK;
+        }
+        $this->line('Dead letters waiting for a person (id | kind | provider id | channel id | day | attempts | failed at | error):');
+        $lastId = 0;
+        foreach ($letters as $letter) {
+            $channel = '-';
+            if ($letter->channelId !== null) {
+                $channel = (string) $letter->channelId;
+            }
+            $day = '-';
+            if ($letter->targetDay !== null) {
+                $day = $letter->targetDay;
+            }
+            $this->line(
+                '  ' . $letter->id . ' | ' . $letter->kind . ' | ' . $letter->sourceId . ' | ' . $channel . ' | ' . $day
+                . ' | ' . $letter->attempts . ' | ' . gmdate('Y-m-d H:i:s', $letter->failedAt) . 'Z | ' . $this->shortError($letter->lastError)
+            );
+            $lastId = $letter->id;
+        }
+        if (count($letters) === $limit) {
+            $this->line('More may follow: use --after=' . $lastId . ' for the next page.');
+        }
+        return self::EXIT_OK;
+    }
+
+    /**
+     * Stored error text made safe to print: secrets and address queries hidden (it was redacted when stored, and is
+     * again here in case an older row predates a rule), control characters removed, and shortened.
+     *
+     * @param string $text The stored error text.
+     * @return string At most 120 characters on one line.
+     */
+    private function shortError(string $text): string
+    {
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $this->activeRedactor()->message($text));
+        if ($clean === null) {
+            return Redactor::MASK;
+        }
+        return mb_substr($clean, 0, self::LIST_ERROR_CHARS, 'UTF-8');
+    }
+
+    /**
      * @param CollectorArguments $arguments The command line.
      * @return int Exit code.
      */
@@ -212,37 +325,29 @@ final class CollectorCommand
     }
 
     /**
-     * Hides secrets in an exception message before it is logged: known credential values, then every web address in
-     * the text loses its user info, its query string and its fragment (a provider key can sit in any of them).
+     * Hides secrets in an exception message before it is logged. Docs: Redactor::message().
      *
      * @param string $message The raw exception message.
      * @return string The message that is safe to log.
      */
     private function scrub(string $message): string
     {
-        $redactor = $this->redactor;
-        if ($redactor === null) {
-            $redactor = new Redactor();
+        return $this->activeRedactor()->message($message);
+    }
+
+    /**
+     * @return Redactor The redactor given to the command, else the one the factory built (it knows the credential
+     *                  values), else an empty one.
+     */
+    private function activeRedactor(): Redactor
+    {
+        if ($this->redactor !== null) {
+            return $this->redactor;
         }
-        // Known values first, wherever they appear. Docs: Redactor::text().
-        $clean = $redactor->text($message);
-        // Then every address: user info out, and the query and fragment cut off whole. Docs: https://www.php.net/manual/en/function.preg-replace-callback.php
-        $result = preg_replace_callback(
-            '~[a-z][a-z0-9+.\-]*://[^\s"\'<>]+~i',
-            static function (array $found) use ($redactor): string {
-                $address = $redactor->url($found[0]);
-                $cut = strcspn($address, '?#');
-                if ($cut < strlen($address)) {
-                    return substr($address, 0, $cut) . '?' . Redactor::MASK;
-                }
-                return $address;
-            },
-            $clean
-        );
-        if ($result === null) {
-            return Redactor::MASK; // the pattern failed: log nothing from the message
+        if ($this->services->redactor !== null) {
+            return $this->services->redactor;
         }
-        return $result;
+        return new Redactor();
     }
 
     /**

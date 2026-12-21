@@ -25,12 +25,14 @@ final class DayIngestor
      * @param GuideWriter        $writer    Where the day is written (the merge engine).
      * @param DatabaseGateway    $gateway   The database (to count what the provider already has).
      * @param SettingsRepository $settings  Reads `collector.max_removal_percent`.
+     * @param Redactor           $redactor  Hides secrets in an adapter's message before it is kept (#102).
      */
     public function __construct(
         private readonly ParsedDayValidator $validator, // rules
         private readonly GuideWriter $writer, // guide writer
         private readonly DatabaseGateway $gateway, // database
-        private readonly SettingsRepository $settings // settings
+        private readonly SettingsRepository $settings, // settings
+        private readonly Redactor $redactor // secret hiding
     ) {
     }
 
@@ -87,7 +89,8 @@ final class DayIngestor
      */
     private function shorten(string $text): string
     {
-        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $text);
+        // Secrets and address queries go first, so the cut below can never leave half a secret behind (#102).
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $this->redactor->message($text));
         if ($clean === null) {
             $clean = '';
         }

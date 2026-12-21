@@ -249,12 +249,12 @@ final class Worker
             if ($result->nextTryAt !== null) {
                 $when = max($result->nextTryAt, $now + 1);
             }
-            $this->queue->defer($job, $when, $result->message, $now);
+            $this->queue->defer($job, $when, $this->redactor->message($result->message), $now);
             $report->deferred++;
             return;
         }
         if ($result->kind === JobResultKind::Bury) {
-            $this->queue->bury($job, $this->redactor->text($result->message), $now);
+            $this->queue->bury($job, $this->redactor->message($result->message), $now);
             $report->buried++;
             return;
         }
@@ -263,7 +263,7 @@ final class Worker
         if ($result->nextTryAt !== null) {
             $when = max($result->nextTryAt, $now + 1);
         }
-        $status = $this->queue->retryLater($job, $when, $this->redactor->text($result->message), $now);
+        $status = $this->queue->retryLater($job, $when, $this->redactor->message($result->message), $now);
         if ($status === JobQueue::STATUS_DEAD) {
             $report->buried++;
         } else {
@@ -277,11 +277,12 @@ final class Worker
      */
     private function describe(Throwable $problem): string
     {
-        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $problem->getMessage());
+        // Redact first, then cut, so the cut can never leave half a secret behind (#102).
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $this->redactor->message($problem->getMessage()));
         if ($clean === null) {
             $clean = '';
         }
-        return $this->shortName($problem) . ': ' . $this->redactor->text(mb_substr($clean, 0, 300, 'UTF-8'));
+        return $this->shortName($problem) . ': ' . mb_substr($clean, 0, 300, 'UTF-8');
     }
 
     /**

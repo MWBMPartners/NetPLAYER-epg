@@ -36,4 +36,12 @@ final class ArrayCredentialSource implements CredentialSource
         // The stored value.
         return $this->values[$name];
     }
+
+    /**
+     * @return list<string> Every secret value in the array.
+     */
+    public function knownSecretValues(): array
+    {
+        return array_values($this->values);
+    }
 }

@@ -7,6 +7,9 @@
  *   php bin/collector.php status                          providers, queue and dead letters
  *   php bin/collector.php enqueue --source=CODE [--kind=fetch_day|discover|gap_scan] [--channel=CODE] [--day=YYYY-MM-DD] [--by=LABEL]
  *   php bin/collector.php replay --snapshot=ID            re-process a stored reply (no network)
+ *   php bin/collector.php dead-letters list [--limit=N] [--after=ID]   failed jobs waiting for a person
+ *   php bin/collector.php dead-letters requeue ID [--by=LABEL]         put a failed job back in the queue
+ *   php bin/collector.php dead-letters discard ID [--by=LABEL]         close a failed job, queue nothing
  * Options for every command: --config=PATH (default config/collector.php), --db-config=PATH (default config/database.php).
  *
  * Exit codes: 0 fine (a busy lock is fine), 1 ran but needs attention, 2 bad command line, 3 refused to start
@@ -38,7 +41,7 @@ if (isset($_SERVER['argv']) && is_array($_SERVER['argv'])) {
 try {
     $arguments = CollectorArguments::parse($words);
 } catch (InvalidArgumentException $e) {
-    fwrite(STDERR, $e->getMessage() . "\nUsage: php bin/collector.php run|status|enqueue|replay (see the top of this file).\n");
+    fwrite(STDERR, $e->getMessage() . "\nUsage: php bin/collector.php run|status|enqueue|replay|dead-letters (see the top of this file).\n");
     exit(CollectorCommand::EXIT_USAGE);
 }
 // A run must end in about a minute even if something hangs (design: 70 seconds).

@@ -112,7 +112,12 @@ final class CollectorFactory
         $userAgent = new UserAgent($this->text('contact_url'), $this->text('contact_mailbox'));
         $register = $this->readRegister();
         $settings = new SettingsRepository($this->gateway, $clock);
+        // Every credential value the source holds is hidden wherever it appears in stored or logged text (#103).
+        // With the empty source (until the secrets store exists, #22 and #61) the list is empty.
         $redactor = new Redactor();
+        foreach ($credentials->knownSecretValues() as $secretValue) {
+            $redactor->addSecret($secretValue);
+        }
         // Providers and the gates they must pass.
         $providers = $this->providers;
         if ($providers === null) {
@@ -151,13 +156,13 @@ final class CollectorFactory
             $writer = $this->mergeEngine($clock, $settings, $catalogOfFields);
         }
         $mappings = new ChannelMappingLookup($this->gateway);
-        $ingestor = new DayIngestor(new ParsedDayValidator($catalogOfFields), $writer, $this->gateway, $settings);
+        $ingestor = new DayIngestor(new ParsedDayValidator($catalogOfFields), $writer, $this->gateway, $settings, $redactor);
         $runner = new StepRunner($fetcher, $store, $cache, $clock);
         $fetchState = new FetchStateStore($this->gateway);
         $finder = new GapFinder($this->gateway, $queue, $settings, $registry, new ResolvedAiringRepository($this->gateway, $clock));
         $handlers = [
-            JobSpec::KIND_FETCH_DAY => new DayFetchHandler($catalog, $registry, $mappings, $runner, $ingestor, $store, $fetchState, $breaker, $clock),
-            JobSpec::KIND_DISCOVER => new DiscoveryHandler($catalog, $registry, $mappings, $runner, new ChannelSourceMapRepository($this->gateway, $clock), $this->gateway, $store, $breaker, $clock),
+            JobSpec::KIND_FETCH_DAY => new DayFetchHandler($catalog, $registry, $mappings, $runner, $ingestor, $store, $fetchState, $breaker, $clock, $redactor),
+            JobSpec::KIND_DISCOVER => new DiscoveryHandler($catalog, $registry, $mappings, $runner, new ChannelSourceMapRepository($this->gateway, $clock), $this->gateway, $store, $breaker, $clock, $redactor),
             JobSpec::KIND_GAP_SCAN => new GapScanHandler($finder, $clock),
         ];
         $allowed = new AllowedSources($this->gateway, $catalog, $switch, $breaker, $throttle);
@@ -169,7 +174,7 @@ final class CollectorFactory
         }
         $worker = new Worker($queue, $lock, $allowed, $planner, $store, $settings, $clock, $sleeper, $random, $redactor, $handlers, $this->workerId(), $jitter);
         $replayer = new Replayer($store, new DaySnapshotIngester($this->gateway, $store, $registry, $mappings, $ingestor));
-        return new CollectorServices($this->gateway, $worker, $queue, $catalog, $allowed, $replayer, $clock);
+        return new CollectorServices($this->gateway, $worker, $queue, $catalog, $allowed, $replayer, $clock, $redactor);
     }
 
     /**

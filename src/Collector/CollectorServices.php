@@ -12,7 +12,7 @@ namespace NetPlayerEpg\Collector;
 use NetPlayerEpg\Database\DatabaseGateway;
 
 /**
- * A plain bag of the built parts. It holds no secret: the credential source stays inside the HTTP client.
+ * A plain bag of the built parts. It holds no secret value in the open: the credential source stays inside the HTTP client, and the redactor only replaces values with a mask.
  */
 final readonly class CollectorServices
 {
@@ -24,6 +24,8 @@ final readonly class CollectorServices
      * @param AllowedSources  $allowed  Which providers may be worked for now.
      * @param Replayer        $replayer Re-processes stored replies.
      * @param MilliClock      $clock    Time.
+     * @param Redactor|null   $redactor The secret hider the factory built (it knows every credential value), so the
+     *                                  command-line tool hides the same values the worker does.
      */
     public function __construct(
         public DatabaseGateway $gateway, // database
@@ -32,7 +34,8 @@ final readonly class CollectorServices
         public ProviderCatalog $catalog, // providers
         public AllowedSources $allowed, // allowed providers
         public Replayer $replayer, // replayer
-        public MilliClock $clock // time
+        public MilliClock $clock, // time
+        public ?Redactor $redactor = null // secret hiding
     ) {
     }
 }

@@ -20,4 +20,13 @@ interface CredentialSource
      * @return string|null The secret value, or null when there is no such credential.
      */
     public function get(string $name): ?string;
+
+    /**
+     * Every secret value this source holds, so the redactor can hide each one wherever it turns up in text (an
+     * exception message, a log line, a stored error) even when it is not inside a web address. The values are for
+     * masking only: never print, log or store them (threat model T5).
+     *
+     * @return list<string> The secret values (an empty list when there are none).
+     */
+    public function knownSecretValues(): array;
 }

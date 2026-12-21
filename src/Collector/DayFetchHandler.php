@@ -34,6 +34,7 @@ final class DayFetchHandler implements JobHandler
      * @param FetchStateStore      $state    What was fetched when.
      * @param CircuitBreaker       $breaker  Counts a garbled reply as a failure.
      * @param MilliClock           $clock    Time.
+     * @param Redactor             $redactor Hides secrets in any message before it becomes a job result (#102).
      */
     public function __construct(
         private readonly ProviderCatalog $catalog, // usable providers
@@ -44,7 +45,8 @@ final class DayFetchHandler implements JobHandler
         private readonly SnapshotStore $store, // snapshots
         private readonly FetchStateStore $state, // fetch state
         private readonly CircuitBreaker $breaker, // breaker
-        private readonly MilliClock $clock // time
+        private readonly MilliClock $clock, // time
+        private readonly Redactor $redactor // secret hiding
     ) {
     }
 
@@ -108,12 +110,12 @@ final class DayFetchHandler implements JobHandler
             $report = $this->ingestor->ingest($provider, $job->sourceId, $map, $day, $run->bodies, $primary, $this->clock->now());
         } catch (RemovalHeld $held) {
             $this->state->recordOutcome($job->sourceId, $channelId, $day, FetchStateStore::OUTCOME_HELD, false, null, $this->clock->now());
-            return JobResult::bury('held_for_review: ' . $held->getMessage());
+            return JobResult::bury('held_for_review: ' . $this->shorten($held->getMessage()));
         } catch (ParsedDayInvalid $invalid) {
             // A garbled reply counts against the provider's breaker, like any other bad reply.
             $this->breaker->recordFailure($job->sourceId, $this->clock->now());
             $this->state->recordOutcome($job->sourceId, $channelId, $day, FetchStateStore::OUTCOME_GARBLED, false, null, $this->clock->now());
-            return JobResult::retryLater('garbled reply: ' . $invalid->getMessage());
+            return JobResult::retryLater('garbled reply: ' . $this->shorten($invalid->getMessage()));
         }
         foreach ($run->snapshotIds as $id) {
             $this->store->markParsed($id, $provider->parserVersion());
@@ -146,7 +148,8 @@ final class DayFetchHandler implements JobHandler
      */
     private function shorten(string $text): string
     {
-        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $text);
+        // Secrets and address queries go first, so the cut below can never leave half a secret behind (#102).
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', ' ', $this->redactor->message($text));
         if ($clean === null) {
             $clean = '';
         }

@@ -15,6 +15,7 @@ namespace NetPlayerEpg\Collector;
 use InvalidArgumentException;
 use NetPlayerEpg\Database\DatabaseGateway;
 use NetPlayerEpg\Database\Exception\ConstraintViolationException;
+use NetPlayerEpg\Database\Engine;
 use NetPlayerEpg\Database\Exception\DatabaseException;
 use NetPlayerEpg\Database\SettingsRepository;
 
@@ -386,12 +387,19 @@ final class JobQueue
         if ($existing !== null) {
             return $this->bump($db, $existing, $spec, $now);
         }
-        // Refuse when the provider already has too many queued jobs (threat model T6).
+        // Refuse when the provider already has too many queued jobs (threat model T6, issue #101). The count and the
+        // insert must not be split by another writer, or two writers could both see room for one more:
+        // - SQLite: the transaction began with BEGIN IMMEDIATE, so this connection is the only writer until it ends.
+        // - MySQL / MariaDB: take a row lock on the provider's `sources` row first. Another enqueue for the same
+        //   provider waits there until this transaction ends, and the locking read below sees every committed row
+        //   (a plain read could use an older snapshot). Docs: https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html
+        $countSql = 'SELECT COUNT(*) FROM `jobs` WHERE `source_id` = ? AND `status` = ?';
+        if ($db->engine() === Engine::MySql) {
+            $db->fetchValue('SELECT `id` FROM `sources` WHERE `id` = ? FOR UPDATE', [$spec->sourceId]);
+            $countSql .= ' FOR UPDATE';
+        }
         $max = $this->settings->getInt('collector.max_queued_per_source');
-        $queued = (int) $db->fetchValue(
-            'SELECT COUNT(*) FROM `jobs` WHERE `source_id` = ? AND `status` = ?',
-            [$spec->sourceId, self::STATUS_QUEUED],
-        );
+        $queued = (int) $db->fetchValue($countSql, [$spec->sourceId, self::STATUS_QUEUED]);
         if ($queued >= $max) {
             return new EnqueueResult(EnqueueOutcome::Refused, null, EnqueueResult::REASON_QUEUE_CAP);
         }

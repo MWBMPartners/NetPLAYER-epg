@@ -24,4 +24,12 @@ final class NoCredentials implements CredentialSource
     {
         return null;
     }
+
+    /**
+     * @return list<string> Always empty: this source holds nothing.
+     */
+    public function knownSecretValues(): array
+    {
+        return [];
+    }
 }
