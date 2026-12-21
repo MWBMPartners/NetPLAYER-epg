@@ -43,7 +43,7 @@ const DECISIONS_DIR = 'docs' . DIRECTORY_SEPARATOR . 'decisions';
 // The index file inside it.
 const INDEX_FILE = 'README.md';
 // The register is append-only, so this number only ever goes up (raise it by hand when records are added).
-const MINIMUM_RECORDS = 26;
+const MINIMUM_RECORDS = 27;
 // Files that explain rules and must POINT at a record number rather than restate a decision.
 const POINTER_FILES = [
     '.claude' . DIRECTORY_SEPARATOR . 'CLAUDE.md',

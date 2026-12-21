@@ -47,3 +47,4 @@ At every documentation sweep, read the register against the code and the instruc
 | [D-024](D-024-activity-logs-kept-much-longer-other-periods-as-drafted.md) | 2026-12-21 | How long are logs and personal-data records kept? | In force |
 | [D-025](D-025-lawful-bases-confirmed-as-drafted.md) | 2026-12-21 | Are the proposed lawful bases for holding personal data confirmed? | In force |
 | [D-026](D-026-safe-defaults-applied-from-principles-for-m1-policy-questions.md) | 2026-12-21 | Which M1 policy questions were settled from the owner's principles rather than asked? | In force |
+| [D-027](D-027-alert-emails-go-through-an-email-sending-service.md) | 2026-12-21 | How are the collector's alert emails sent? | In force |
