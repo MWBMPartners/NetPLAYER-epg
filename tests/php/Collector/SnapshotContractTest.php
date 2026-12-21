@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace NetPlayerEpg\Tests\Collector;
 
 use InvalidArgumentException;
+use NetPlayerEpg\Collector\IngestReport;
 use NetPlayerEpg\Collector\Redactor;
 use NetPlayerEpg\Collector\Replayer;
 use NetPlayerEpg\Collector\Snapshot;
@@ -29,7 +30,6 @@ use NetPlayerEpg\Database\SettingsRepository;
 use NetPlayerEpg\Tests\Collector\Support\FakeMilliClock;
 use NetPlayerEpg\Tests\Database\FixedClock;
 use PHPUnit\Framework\TestCase;
-use stdClass;
 
 /**
  * Shared snapshot tests. Abstract, so PHPUnit does not run it directly.
@@ -536,16 +536,14 @@ abstract class SnapshotContractTest extends TestCase
             /** @var list<array{0:Snapshot,1:string}> What was handed over. */
             public array $calls = [];
 
-            public function ingest(Snapshot $snapshot, string $body): object
+            public function ingest(Snapshot $snapshot, string $body): IngestReport
             {
                 $this->calls[] = [$snapshot, $body];
-                $report = new stdClass();
-                $report->length = strlen($body);
-                return $report;
+                return new IngestReport(strlen($body), 0, 0, 0, $snapshot->id);
             }
         };
         $report = (new Replayer($this->store, $ingester))->replay($snap->id);
-        self::assertSame(9, $report->length); // @phpstan-ignore property.notFound
+        self::assertSame(9, $report->inserted); // the fake reports the body length as "inserted"
         self::assertCount(1, $ingester->calls);
         self::assertSame($snap->id, $ingester->calls[0][0]->id);
         self::assertSame(['kind' => 'day'], $ingester->calls[0][0]->context);
@@ -560,10 +558,10 @@ abstract class SnapshotContractTest extends TestCase
             /** @var int How many times it was called. */
             public int $count = 0;
 
-            public function ingest(Snapshot $snapshot, string $body): object
+            public function ingest(Snapshot $snapshot, string $body): IngestReport
             {
                 $this->count++;
-                return new stdClass();
+                return new IngestReport(0, 0, 0, 0, null);
             }
         };
         $replayer = new Replayer($this->store, $ingester);

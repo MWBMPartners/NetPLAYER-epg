@@ -103,15 +103,17 @@ final class JobQueue
      * Queues a job. When an open job for the same provider, channel and day exists, nothing is added; a queued one
      * that is less urgent is made more urgent.
      *
-     * @param JobSpec $spec What to queue.
-     * @param int     $now  Current time, Unix seconds.
+     * @param JobSpec  $spec      What to queue.
+     * @param int      $now       Current time, Unix seconds.
+     * @param int|null $notBefore Earliest time the new job may run, or null for "now". It applies only to a job that is
+     *                            added: an open job keeps its own time (the refresh planner uses it to spread a first back-fill).
      * @return EnqueueResult Added, AlreadyQueued or Refused (queue cap).
      */
-    public function enqueue(JobSpec $spec, int $now): EnqueueResult
+    public function enqueue(JobSpec $spec, int $now, ?int $notBefore = null): EnqueueResult
     {
         // One transaction, so the count, the check and the insert cannot be split by another writer.
-        $result = $this->gateway->transaction(function (DatabaseGateway $db) use ($spec, $now): EnqueueResult {
-            return $this->enqueueIn($db, $spec, $now);
+        $result = $this->gateway->transaction(function (DatabaseGateway $db) use ($spec, $now, $notBefore): EnqueueResult {
+            return $this->enqueueIn($db, $spec, $now, $notBefore);
         });
         return $result; // typed by enqueueIn
     }
@@ -368,10 +370,16 @@ final class JobQueue
      * @param DatabaseGateway $db   The transaction's gateway.
      * @param JobSpec         $spec What to queue.
      * @param int             $now  Current time.
+     * @param int|null        $notBefore Earliest run time for a job that is added, or null for "now".
      * @return EnqueueResult The result.
      */
-    private function enqueueIn(DatabaseGateway $db, JobSpec $spec, int $now): EnqueueResult
+    private function enqueueIn(DatabaseGateway $db, JobSpec $spec, int $now, ?int $notBefore = null): EnqueueResult
     {
+        // A job never runs before it is created; a null or earlier time means "now".
+        $firstTry = $now;
+        if ($notBefore !== null && $notBefore > $now) {
+            $firstTry = $notBefore;
+        }
         $key = $spec->dedupeKey();
         // An open job with this key (queued or running) means the work is already in hand.
         $existing = $this->findOpen($db, $key);
@@ -398,7 +406,7 @@ final class JobQueue
                 'priority' => $spec->priority,
                 'attempts' => 0,
                 'max_attempts' => $this->settings->getInt('collector.max_attempts'),
-                'next_try_at' => $now,
+                'next_try_at' => $firstTry,
                 'payload_json' => $spec->payloadJson,
                 'created_at' => $now,
                 'updated_at' => $now,

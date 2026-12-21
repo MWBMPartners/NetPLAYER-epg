@@ -10,15 +10,15 @@ declare(strict_types=1);
 namespace NetPlayerEpg\Collector;
 
 /**
- * The seam between replaying and parsing. Step 9 supplies the real one (adapter parse, validator and GuideWriter);
- * tests supply a fake. Implementations must not touch the network.
+ * The seam between replaying and parsing. `DaySnapshotIngester` is the real one (adapter parse, validator, removal
+ * guard and GuideWriter); tests may supply a fake. Implementations must not touch the network.
  */
 interface SnapshotIngester
 {
     /**
      * @param Snapshot $snapshot The index row of the stored reply.
      * @param string   $body     The stored (already redacted) reply body.
-     * @return object The ingest report (its class belongs to step 9).
+     * @return IngestReport What the ingest did.
      */
-    public function ingest(Snapshot $snapshot, string $body): object;
+    public function ingest(Snapshot $snapshot, string $body): IngestReport;
 }

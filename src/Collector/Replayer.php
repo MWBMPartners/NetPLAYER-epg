@@ -26,11 +26,11 @@ final class Replayer
 
     /**
      * @param int $snapshotId The snapshot to replay.
-     * @return object The ingester's report.
+     * @return IngestReport The ingester's report.
      * @throws SnapshotMissing When the row or its file is gone.
      * @throws SnapshotCorrupt When the file fails its checks (nothing is ingested then).
      */
-    public function replay(int $snapshotId): object
+    public function replay(int $snapshotId): IngestReport
     {
         // Load the index row first: a missing id fails here.
         $snapshot = $this->store->find($snapshotId);

@@ -22,3 +22,4 @@ _sql/_legacy/
 !/storage/logos/.gitkeep
 /storage/snapshots/*
 !/storage/snapshots/.gitkeep
+/config/disabled-providers.txt
