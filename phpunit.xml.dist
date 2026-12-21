@@ -12,6 +12,7 @@
             <exclude>tests/php/Database/GatewayContractTest.php</exclude>
             <exclude>tests/php/Database/Migration/MigrationRunnerContractTest.php</exclude>
             <exclude>tests/php/Database/SeedContractTest.php</exclude>
+            <exclude>tests/php/Epg/EpgContractTest.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>
