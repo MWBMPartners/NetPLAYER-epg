@@ -13,8 +13,10 @@
             <exclude>tests/php/Database/Migration/MigrationRunnerContractTest.php</exclude>
             <exclude>tests/php/Database/SeedContractTest.php</exclude>
             <exclude>tests/php/Epg/EpgContractTest.php</exclude>
+            <exclude>tests/php/Epg/MergeEngineContractTest.php</exclude>
             <exclude>tests/php/Collector/JobQueueContractTest.php</exclude>
             <exclude>tests/php/Collector/SnapshotContractTest.php</exclude>
+            <exclude>tests/php/Collector/GapFinderContractTest.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>
