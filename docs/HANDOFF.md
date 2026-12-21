@@ -12,9 +12,9 @@
 - Legacy exports in `_sql/_legacy/exports/` (never commit): `netplayer` (full, 223 MB, 31 tables), `netplayer_epg` and `netplayer_smartchannel` (structure only, no rows).
 
 ## What is next
-1. M2 (`docs/DATABASE-DESIGN.md`, section 4 build plan): steps 1 to 7 are done (schema.json, gateway, SQLite and MySQLi drivers, migration runner, migrations 0001 to 0006, CI). In progress: step 8 (seed migration 0007, settings and source repositories, issue #29) and the Codex review of the runner and migrations. Then step 9 (channel/priority/airing repositories), step 10 (merge engine, #27), step 11 (legacy importer, #28). Each build step goes to a Sonnet or Haiku agent with the tests named in the plan; 3-attempt retry limit.
-2. Then M3 (collector engine: HTTP client #30, worker #31, snapshots #32, gap finder #33).
-3. Open M0/M1 leftovers: #14 wiki (needs first page), #16 branches and protection, #18 retire the Python prototype (only after PHP equivalents), #19 source sign-offs.
+1. M2 (`docs/DATABASE-DESIGN.md` section 4): steps 1 to 9 done (to commit 68fe364: repositories for channels, priorities, airings). Left: step 10 merge engine (#27, implements `GuideWriter` from the collector design), step 11 legacy importer (#28).
+2. M3 (`docs/COLLECTOR-DESIGN.md` section 6): steps 1 (migrations 0008/0009), 2 (source register), 3 (clocks, User-Agent, redactor, IP/URL policy) and 4 (cURL transport, fakes) are committed (to 5331ff4). In progress, built by Sonnet agents: step 5 SafeHttpClient, step 7 SnapshotStore, step 8 JobQueue. Then 6 PoliteFetcher, 9 Provider and GuideWriter, 10 Worker, 11 GapFinder, 12 RadioDNS adapter, 13 end to end. Not yet independently reviewed by Codex: M2 step 9 and M3 steps 1 to 4.
+3. Open M0/M1 leftovers: #14 wiki (needs first page), #16 branches and protection, #18 retire the Python prototype (only after PHP equivalents), #19 source sign-offs. CI still needs a job for `bin/check-source-register.php`.
 
 ## Waiting on the owner
 - #43 apply for Radioplayer developer account + RadioDNS ClientID. #44 BBC Developer Portal. #50 Radio Times / Digiguide licences. #77 paid-listings budget (before M10).
@@ -23,7 +23,7 @@
 - M1 drafts (docs/FETCH-ETIQUETTE.md, THREAT-MODEL.md, SECRETS.md, DATA-INVENTORY.md) are answered (D-018 to D-026); the owner still needs to choose the collector's role mailbox and web page (D-019), and the privacy notice text is not written.
 
 ## Not yet done / not verified
-- Built so far: decision-register check, database gateway with SQLite and MySQLi/MariaDB drivers, migration runner, migrations 0001 to 0006, `_sql/schema/schema.json`. CI (`.github/workflows/ci.yml`, 18 jobs) is green: register check, PHP lint and PHPUnit on 8.4/8.5/8.6, PHPStan level 8, code style, gitleaks, audit and licences, database tests on real MySQL 8.4 and MariaDB 11.4, migration checks and sqlfluff. Dependabot grouped per target branch.
+- Built so far: decision-register check, database gateway with SQLite and MySQLi/MariaDB drivers, migration runner, migrations 0001 to 0009, `_sql/schema/schema.json` (27 tables). CI (`.github/workflows/ci.yml`, 18 jobs) is green: register check, PHP lint and PHPUnit on 8.4/8.5/8.6, PHPStan level 8, code style, gitleaks, audit and licences, database tests on real MySQL 8.4 and MariaDB 11.4, migration checks and sqlfluff. Dependabot grouped per target branch.
 - Reviews: Codex reviewed the planning docs (rounds 1 and 2) and the database layer (round 1: 4 serious findings fixed in ea94f1c; round 2 re-check clean apart from #94). The migration runner and migrations are with Codex now.
 - Not run anywhere: PHP 8.4 and 8.5 locally (CI covers them), MySQL 8.0, TLS to a real server. The M1 policy documents are Opus drafts, answered by the owner, not yet independently reviewed.
 - The old Python prototype and its 16 tests remain until #18. Wiki not yet created (needs a first page).
