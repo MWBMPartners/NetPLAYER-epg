@@ -56,6 +56,12 @@ final class MysqliDriver implements DatabaseGateway
     /** @var int Transaction nesting depth: 0 none, 1 outermost, 2 and up savepoints. */
     private int $depth = 0;
 
+    /**
+     * @var bool True after a deadlock (1213) inside an open transaction. MySQL has then rolled back the WHOLE
+     *           transaction, so savepoints and earlier work are gone: queries and commit() must be refused.
+     */
+    private bool $aborted = false;
+
     /** @var bool True once close() has run. */
     private bool $closed = false;
 
@@ -349,6 +355,11 @@ final class MysqliDriver implements DatabaseGateway
         if ($this->depth !== 1) {
             throw new TransactionException('No open transaction to commit.');
         }
+        // A deadlock already rolled the whole transaction back: clean up and say so, never pretend to commit.
+        if ($this->aborted) {
+            $this->abandon(); // closes the level, clears the flag and sends a harmless ROLLBACK
+            throw new TransactionException('The transaction was rolled back by a deadlock and cannot be committed.');
+        }
         try {
             $this->exec('COMMIT'); // make the work permanent
         } finally {
@@ -364,9 +375,10 @@ final class MysqliDriver implements DatabaseGateway
             throw new TransactionException('No open transaction to roll back.');
         }
         try {
-            $this->exec('ROLLBACK'); // throw the work away
+            $this->exec('ROLLBACK'); // throw the work away (allowed even after a deadlock)
         } finally {
             $this->depth = 0; // closed either way
+            $this->aborted = false; // a new transaction starts clean
         }
     }
 
@@ -385,6 +397,7 @@ final class MysqliDriver implements DatabaseGateway
         }
         $this->closed = true; // mark first
         $this->depth = 0; // the server drops an open transaction with the connection
+        $this->aborted = false; // nothing is open any more
         foreach ($this->statements as $statement) {
             try {
                 $statement->close(); // free the server-side statement
@@ -444,10 +457,25 @@ final class MysqliDriver implements DatabaseGateway
     private function abandon(): void
     {
         $this->depth = 0; // whatever happens, we consider it closed
+        $this->aborted = false; // a new transaction starts clean
         try {
             $this->mysqli->query('ROLLBACK'); // fixed statement
         } catch (Throwable $ignored) {
             // The connection may be gone; the caller sees the original error.
+        }
+    }
+
+    /**
+     * Refuse work inside a transaction that a deadlock has already rolled back on the server.
+     *
+     * @param string $sql The statement about to run; a plain ROLLBACK is always allowed.
+     * @throws TransactionException When the current transaction is aborted.
+     */
+    private function assertNotAborted(string $sql): void
+    {
+        // Only a deadlock can set the flag, and only ROLLBACK may run while it is set.
+        if ($this->aborted && $sql !== 'ROLLBACK') {
+            throw new TransactionException('The transaction was rolled back by a deadlock; roll back and start again.');
         }
     }
 
@@ -458,6 +486,7 @@ final class MysqliDriver implements DatabaseGateway
      */
     private function exec(string $sql): void
     {
+        $this->assertNotAborted($sql); // a dead transaction accepts nothing but ROLLBACK
         try {
             $this->mysqli->query($sql); // Docs: https://www.php.net/manual/en/mysqli.query.php
         } catch (mysqli_sql_exception $e) {
@@ -474,6 +503,7 @@ final class MysqliDriver implements DatabaseGateway
      */
     private function run(string $sql, array $params): array
     {
+        $this->assertNotAborted($sql); // a dead transaction accepts no queries
         try {
             $statement = $this->statement($sql); // cached or newly prepared
             $this->bind($statement, $params); // attach the values
@@ -632,6 +662,11 @@ final class MysqliDriver implements DatabaseGateway
             return new ConstraintViolationException($text, ConstraintViolationException::KIND_NOT_NULL, $code);
         }
         if ($code === 1213 || $code === 1205) {
+            // 1213 (deadlock): the server rolled back the WHOLE transaction, not just this statement.
+            // 1205 (lock wait timeout): only this statement failed; the transaction goes on.
+            if ($code === 1213 && $this->depth > 0) {
+                $this->aborted = true; // later work in this transaction must be refused
+            }
             return new RetryableException($text, $code); // deadlock or lock wait timeout
         }
         // Lost or unreachable connection (client errors 2002, 2003, 2006, 2013, 2055).

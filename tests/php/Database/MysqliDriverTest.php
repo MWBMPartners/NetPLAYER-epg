@@ -20,6 +20,7 @@ use NetPlayerEpg\Database\Exception\ConnectionException;
 use NetPlayerEpg\Database\Exception\ConstraintViolationException;
 use NetPlayerEpg\Database\Exception\DatabaseException;
 use NetPlayerEpg\Database\Exception\RetryableException;
+use NetPlayerEpg\Database\Exception\TransactionException;
 use NetPlayerEpg\Database\MysqliDriver;
 use NetPlayerEpg\Database\SchemaCatalog;
 
@@ -55,8 +56,8 @@ final class MysqliDriverTest extends GatewayContractTest
     /** @param DatabaseGateway $gateway The gateway to create the tables through. */
     protected function createTestTables(DatabaseGateway $gateway): void
     {
-        $gateway->execute('CREATE TABLE `widgets` (`id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, `code` VARCHAR(100) NOT NULL, `name` VARCHAR(100) NOT NULL, `score` INT NOT NULL, `note` VARCHAR(100) NULL, `flag` TINYINT(1) NOT NULL DEFAULT 0, `payload` MEDIUMBLOB NULL, UNIQUE KEY `uq_code` (`code`), CONSTRAINT `chk_score` CHECK (`score` >= 0)) ENGINE=InnoDB');
-        $gateway->execute('CREATE TABLE `parts` (`id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, `widget_id` BIGINT NOT NULL, `label` VARCHAR(100) NOT NULL, CONSTRAINT `fk_widget` FOREIGN KEY (`widget_id`) REFERENCES `widgets` (`id`) ON DELETE RESTRICT) ENGINE=InnoDB');
+        $gateway->executeScript('CREATE TABLE `widgets` (`id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, `code` VARCHAR(100) NOT NULL, `name` VARCHAR(100) NOT NULL, `score` INT NOT NULL, `note` VARCHAR(100) NULL, `flag` TINYINT(1) NOT NULL DEFAULT 0, `payload` MEDIUMBLOB NULL, UNIQUE KEY `uq_code` (`code`), CONSTRAINT `chk_score` CHECK (`score` >= 0)) ENGINE=InnoDB');
+        $gateway->executeScript('CREATE TABLE `parts` (`id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, `widget_id` BIGINT NOT NULL, `label` VARCHAR(100) NOT NULL, CONSTRAINT `fk_widget` FOREIGN KEY (`widget_id`) REFERENCES `widgets` (`id`) ON DELETE RESTRICT) ENGINE=InnoDB');
     }
 
     /** Drop the tables and disconnect (only when a connection was made). */
@@ -179,7 +180,7 @@ final class MysqliDriverTest extends GatewayContractTest
     public function testSessionTimeZoneIsUtc(): void
     {
         self::assertSame('+00:00', $this->gw()->fetchValue('SELECT @@session.time_zone'));
-        self::assertSame('1970-01-01 00:00:00', $this->gw()->fetchValue('SELECT FROM_UNIXTIME(0)'));
+        self::assertSame('1970-01-01 00:00:00', $this->gw()->fetchValue('SELECT DATE_FORMAT(FROM_UNIXTIME(?), ?)', [0, '%Y-%m-%d %H:%i:%s']));
     }
 
     /** The session SQL mode is the strict one from the design. */
@@ -202,9 +203,9 @@ final class MysqliDriverTest extends GatewayContractTest
     public function testStatementCacheEviction(): void
     {
         for ($index = 0; $index < 80; $index++) {
-            self::assertSame($index, $this->gw()->fetchValue('SELECT ? + ' . $index . ' - ' . $index, [$index]));
+            self::assertSame($index, $this->gw()->fetchValue('SELECT ? AS c' . $index, [$index]));
         }
-        self::assertSame(5, $this->gw()->fetchValue('SELECT ? + 0 - 0', [5])); // an early one prepared again
+        self::assertSame(5, $this->gw()->fetchValue('SELECT ? AS c0', [5])); // an early one prepared again
     }
 
     /** A lock timeout is a RetryableException. */
@@ -213,7 +214,7 @@ final class MysqliDriverTest extends GatewayContractTest
         $id = $this->widget('lock');
         $other = $this->connect();
         try {
-            $other->execute('SET SESSION innodb_lock_wait_timeout = 1');
+            $other->executeScript('SET SESSION innodb_lock_wait_timeout = 1');
             $this->gw()->beginTransaction();
             $this->gw()->update('widgets', ['name' => 'Held'], ['id' => $id]); // takes the row lock
             try {
@@ -235,7 +236,7 @@ final class MysqliDriverTest extends GatewayContractTest
         $holder = $this->connect();
         $worker = $this->connect();
         try {
-            $worker->execute('SET SESSION innodb_lock_wait_timeout = 1');
+            $worker->executeScript('SET SESSION innodb_lock_wait_timeout = 1');
             $holder->beginTransaction();
             $holder->update('widgets', ['name' => 'Held'], ['id' => $id]); // holds the row lock
             $attempts = 0;
@@ -252,6 +253,176 @@ final class MysqliDriverTest extends GatewayContractTest
         } finally {
             $holder->close();
             $worker->close();
+        }
+    }
+
+    /**
+     * Make a raw second connection (not the driver) so a test can hold locks and send queries without waiting.
+     *
+     * @return \mysqli The raw connection; the caller closes it.
+     */
+    private function rawConnection(): \mysqli
+    {
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT); // errors throw
+        $port = $this->env('NPE_TEST_MYSQL_PORT');
+        $portNumber = 3306; // default MySQL port
+        if ($port !== '') {
+            $portNumber = (int) $port; // the test server's port
+        }
+        return new \mysqli($this->settings['host'], $this->settings['user'], $this->settings['password'], $this->settings['database'], $portNumber);
+    }
+
+    /**
+     * Force a real deadlock in which the driver's connection is the victim.
+     *
+     * A raw connection first locks the second row and changes three more rows (so it is the "heavier"
+     * transaction and InnoDB picks the driver's lighter one as victim). The driver then locks the first row,
+     * the raw connection asks for it without waiting, and the driver asks for the raw connection's row.
+     *
+     * @param \mysqli       $raw    Raw second connection (already began a transaction by this method).
+     * @param int           $first  Id the driver locks first.
+     * @param int           $second Id the raw connection locks first.
+     * @param list<int>     $extra  Extra ids the raw connection changes to make it heavier.
+     * @param DatabaseGateway $db    The driver, already inside a transaction.
+     * @throws RetryableException The deadlock error the driver maps (1213).
+     */
+    private function deadlock(\mysqli $raw, int $first, int $second, array $extra, DatabaseGateway $db): void
+    {
+        $raw->query('START TRANSACTION');
+        $raw->query('UPDATE `widgets` SET `name` = \'raw\' WHERE `id` = ' . $second); // raw holds the second row
+        foreach ($extra as $id) {
+            $raw->query('UPDATE `widgets` SET `name` = \'raw\' WHERE `id` = ' . $id); // makes raw heavier
+        }
+        $db->update('widgets', ['name' => 'drv'], ['id' => $first]); // driver holds the first row
+        $raw->query('UPDATE `widgets` SET `name` = \'raw2\' WHERE `id` = ' . $first, MYSQLI_ASYNC); // raw waits for the driver
+        usleep(300000); // let the raw request reach the server and start waiting
+        $db->update('widgets', ['name' => 'drv2'], ['id' => $second]); // driver waits for raw: deadlock, driver loses
+    }
+
+    /** A swallowed deadlock leaves the transaction aborted: queries and commit throw TransactionException. */
+    public function testSwallowedDeadlockMarksTransactionAborted(): void
+    {
+        $ids = [$this->widget('s1'), $this->widget('s2'), $this->widget('s3'), $this->widget('s4'), $this->widget('s5')];
+        $raw = $this->rawConnection();
+        $queryRefused = false; // saw TransactionException on a query
+        try {
+            $this->gw()->beginTransaction();
+            try {
+                $this->gw()->transaction(function (DatabaseGateway $inner) use ($raw, $ids): void {
+                    $this->deadlock($raw, $ids[0], $ids[1], [$ids[2], $ids[3], $ids[4]], $inner);
+                });
+                self::fail('Expected RetryableException.');
+            } catch (RetryableException $e) {
+                self::assertStringContainsString('1213', $e->getMessage()); // deadlock, as forced
+            }
+            self::assertTrue($this->gw()->inTransaction()); // the outer level is still "open" from the caller's view
+            try {
+                $this->gw()->fetchValue('SELECT COUNT(*) FROM `widgets`'); // must be refused
+            } catch (TransactionException) {
+                $queryRefused = true;
+            }
+            self::assertTrue($queryRefused);
+            try {
+                $this->gw()->transaction(function (): void {
+                    // a nested savepoint is refused as well
+                });
+                self::fail('Expected TransactionException.');
+            } catch (TransactionException) {
+                $this->addToAssertionCount(1);
+            }
+            try {
+                $this->gw()->commit(); // cannot commit a dead transaction
+                self::fail('Expected TransactionException.');
+            } catch (TransactionException) {
+                $this->addToAssertionCount(1);
+            }
+        } finally {
+            $this->drainRaw($raw);
+        }
+        self::assertFalse($this->gw()->inTransaction()); // commit cleaned up
+        self::assertSame(5, (int) $this->gw()->fetchValue('SELECT COUNT(*) FROM `widgets`')); // usable again
+        self::assertSame('s1', $this->gw()->fetchValue('SELECT `code` FROM `widgets` WHERE `id` = ?', [$ids[0]])); // nothing half-applied
+        $this->gw()->update('widgets', ['name' => 'after'], ['id' => $ids[0]]); // writes work again
+    }
+
+    /** A deadlock that the closure does not swallow re-runs the whole outermost closure. */
+    public function testDeadlockRetriesTheOutermostClosure(): void
+    {
+        $ids = [$this->widget('t1'), $this->widget('t2'), $this->widget('t3'), $this->widget('t4'), $this->widget('t5')];
+        $raw = $this->rawConnection();
+        $attempts = 0;
+        try {
+            $result = $this->gw()->transaction(function (DatabaseGateway $db) use ($raw, $ids, &$attempts): string {
+                $attempts++;
+                if ($attempts === 1) {
+                    $db->transaction(function (DatabaseGateway $inner) use ($raw, $ids): void {
+                        $this->deadlock($raw, $ids[0], $ids[1], [$ids[2], $ids[3], $ids[4]], $inner); // nested deadlock
+                    });
+                } else {
+                    $this->drainRaw($raw); // the other side lets go before the second attempt
+                    $db->update('widgets', ['name' => 'retried'], ['id' => $ids[0]]);
+                }
+                return 'ok';
+            });
+        } finally {
+            $this->drainRaw($raw);
+        }
+        self::assertSame('ok', $result);
+        self::assertSame(2, $attempts); // the whole closure ran again
+        self::assertSame('retried', $this->gw()->fetchValue('SELECT `name` FROM `widgets` WHERE `id` = ?', [$ids[0]]));
+    }
+
+    /** A lock-wait timeout (1205) only fails its statement: the transaction stays usable and commits. */
+    public function testLockWaitTimeoutDoesNotAbortTheTransaction(): void
+    {
+        $ids = [$this->widget('w1'), $this->widget('w2')];
+        $raw = $this->rawConnection();
+        try {
+            $this->gw()->executeScript('SET SESSION innodb_lock_wait_timeout = 1');
+            $raw->query('START TRANSACTION');
+            $raw->query('UPDATE `widgets` SET `name` = \'raw\' WHERE `id` = ' . $ids[1]); // raw holds the second row
+            $this->gw()->beginTransaction();
+            $this->gw()->update('widgets', ['name' => 'mine'], ['id' => $ids[0]]);
+            try {
+                $this->gw()->update('widgets', ['name' => 'blocked'], ['id' => $ids[1]]); // times out after one second
+                self::fail('Expected RetryableException.');
+            } catch (RetryableException $e) {
+                self::assertStringContainsString('1205', $e->getMessage());
+            }
+            self::assertSame('mine', $this->gw()->fetchValue('SELECT `name` FROM `widgets` WHERE `id` = ?', [$ids[0]])); // still usable
+            $this->gw()->commit(); // commits without error
+        } finally {
+            $this->drainRaw($raw);
+        }
+        self::assertSame('mine', $this->gw()->fetchValue('SELECT `name` FROM `widgets` WHERE `id` = ?', [$ids[0]]));
+    }
+
+    /**
+     * Collect the raw connection's waiting query (it ends with a deadlock error or success), roll back and close.
+     *
+     * @param \mysqli $raw The raw connection.
+     */
+    private function drainRaw(\mysqli $raw): void
+    {
+        try {
+            $links = [$raw];
+            $errors = [$raw];
+            $rejected = [$raw];
+            if (@mysqli_poll($links, $errors, $rejected, 0, 200000) > 0) {
+                $raw->reap_async_query(); // collect the waiting query's outcome
+            }
+        } catch (\Throwable) {
+            // nothing was waiting
+        }
+        try {
+            $raw->query('ROLLBACK'); // free any lock the raw side still holds
+        } catch (\Throwable) {
+            // already closed or rolled back
+        }
+        try {
+            $raw->close(); // may already be closed
+        } catch (\Throwable) {
+            // nothing to close
         }
     }
 

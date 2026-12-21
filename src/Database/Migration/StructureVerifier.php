@@ -364,7 +364,7 @@ final class StructureVerifier
     private function realSqlite(): array
     {
         $tables = [];
-        $names = $this->db->fetchAll('SELECT `name` FROM `sqlite_master` WHERE `type` = ? AND substr(`name`, 1, 7) <> ? ORDER BY `name`', ['table', 'sqlite_']);
+        $names = $this->db->fetchAll('SELECT `name` FROM `sqlite_master` WHERE `type` = ? AND substr(`name`, ?, ?) <> ? ORDER BY `name`', ['table', 1, 7, 'sqlite_']); // numbers are bound, never written into SQL text
         foreach ($names as $nameRow) {
             $table = (string) $nameRow['name'];
             $columns = []; // column => facts

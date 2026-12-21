@@ -18,6 +18,7 @@ use Closure;
 use NetPlayerEpg\Database\Exception\ConnectionException;
 use NetPlayerEpg\Database\Exception\ConstraintViolationException;
 use NetPlayerEpg\Database\Exception\DatabaseException;
+use NetPlayerEpg\Database\Exception\InvalidQueryException;
 use NetPlayerEpg\Database\Exception\QueryException;
 use NetPlayerEpg\Database\Exception\RetryableException;
 use NetPlayerEpg\Database\Exception\TransactionException;
@@ -354,6 +355,25 @@ final class Sqlite3Driver implements DatabaseGateway
      */
     private function open(string $path, int $busyTimeoutMs): SQLite3
     {
+        // Rule A20: a database file must never sit under a folder named public_html (web-reachable).
+        if ($path !== self::MEMORY) {
+            $segments = preg_split('#[/\\\\]+#', $path); // split on / and \ . Docs: https://www.php.net/manual/en/function.preg-split.php
+            if ($segments === false) {
+                throw new ConnectionException('Cannot check the SQLite database path.'); // path not echoed
+            }
+            foreach ($segments as $segment) {
+                if ($segment === 'public_html') {
+                    throw new ConnectionException('The SQLite database must not be inside a public_html folder.'); // path not echoed
+                }
+            }
+        }
+        // An existing file must be private to its owner: no access bits for group or others.
+        if ($path !== self::MEMORY && file_exists($path)) {
+            $mode = fileperms($path); // permission bits. Docs: https://www.php.net/manual/en/function.fileperms.php
+            if ($mode === false || ($mode & 0077) !== 0) {
+                throw new ConnectionException('The SQLite database file is accessible to group or others; run chmod 0600 on it.'); // path not echoed
+            }
+        }
         // A real file is created first with owner-only rights (mode 0600).
         if ($path !== self::MEMORY && !file_exists($path)) {
             if (!is_dir(dirname($path)) || !touch($path) || !chmod($path, 0600)) {
@@ -439,6 +459,11 @@ final class Sqlite3Driver implements DatabaseGateway
             $statement = $db->prepare($sql); // compile
             if ($statement === false) {
                 throw $this->mapError($sql); // compile failed
+            }
+            // A write here could run twice through fetchArray (rule 7), so only read-only statements pass.
+            if (!$statement->readOnly()) {
+                $statement->close(); // free it before refusing
+                throw new InvalidQueryException('fetch methods accept read-only statements only; use execute() for writes.');
             }
             $this->bindAll($statement, $params); // attach values
             $result = $statement->execute(); // start it

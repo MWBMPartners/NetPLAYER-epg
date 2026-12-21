@@ -36,7 +36,7 @@ class Sqlite3DriverTest extends GatewayContractTest
     protected function createTestTables(DatabaseGateway $gateway): void
     {
         // STRICT tables, as the real schema uses (design section 2).
-        $gateway->execute(
+        $gateway->executeScript(
             'CREATE TABLE `widgets` ('
             . '`id` INTEGER PRIMARY KEY AUTOINCREMENT, '
             . '`code` TEXT NOT NULL UNIQUE, '
@@ -47,7 +47,7 @@ class Sqlite3DriverTest extends GatewayContractTest
             . '`payload` BLOB'
             . ') STRICT'
         );
-        $gateway->execute(
+        $gateway->executeScript(
             'CREATE TABLE `parts` ('
             . '`id` INTEGER PRIMARY KEY AUTOINCREMENT, '
             . '`widget_id` INTEGER NOT NULL REFERENCES `widgets` (`id`) ON DELETE RESTRICT, '
@@ -92,12 +92,37 @@ class Sqlite3DriverTest extends GatewayContractTest
     {
         try {
             $this->gateway->transaction(function (DatabaseGateway $db): void {
-                $db->execute('CREATE TABLE `extra_things` (`id` INTEGER PRIMARY KEY) STRICT');
+                $db->executeScript('CREATE TABLE `extra_things` (`id` INTEGER PRIMARY KEY) STRICT');
                 throw new \RuntimeException('undo');
             });
         } catch (\RuntimeException) {
             self::assertSame(0, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM sqlite_master WHERE name = ?', ['extra_things']));
         }
+    }
+
+    /** fetchAll, fetchOne and fetchValue refuse statements that write, so a write can never run twice. */
+    public function testFetchMethodsRefuseWrites(): void
+    {
+        $insert = 'INSERT INTO `widgets` (`code`, `name`, `score`) VALUES (?, ?, ?)'; // a plain write
+        $returning = $insert . ' RETURNING `id`'; // a write that also returns rows
+        $calls = [
+            fn() => $this->gateway->fetchAll($insert, ['r1', 'R', 1]),
+            fn() => $this->gateway->fetchOne($insert, ['r2', 'R', 1]),
+            fn() => $this->gateway->fetchValue($insert, ['r3', 'R', 1]),
+            fn() => $this->gateway->fetchAll($returning, ['r4', 'R', 1]),
+            fn() => $this->gateway->fetchAll('DELETE FROM `widgets` WHERE `code` = ?', ['r1']),
+            fn() => $this->gateway->fetchAll('CREATE TABLE `nope_table` (`id` INTEGER)'),
+        ];
+        foreach ($calls as $call) {
+            try {
+                $call();
+                self::fail('Expected InvalidQueryException.'); // reached only on failure
+            } catch (\NetPlayerEpg\Database\Exception\InvalidQueryException) {
+                $this->addToAssertionCount(1); // refused as wanted
+            }
+        }
+        self::assertSame(0, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM `widgets`')); // nothing was written
+        self::assertSame(1, (int) $this->gateway->fetchValue('SELECT ?', [1])); // reads still work
     }
 
     /** Using a closed gateway throws ConnectionException. */
@@ -106,7 +131,7 @@ class Sqlite3DriverTest extends GatewayContractTest
         $this->gateway->close();
         $this->gateway->close(); // closing twice is harmless
         $this->expectException(ConnectionException::class);
-        $this->gateway->fetchValue('SELECT 1');
+        $this->gateway->fetchValue('SELECT ?', [1]);
     }
 
     /** The factory builds this driver for engine sqlite and keeps config values out of errors. */
@@ -114,7 +139,7 @@ class Sqlite3DriverTest extends GatewayContractTest
     {
         $gateway = GatewayFactory::fromConfig(['engine' => 'sqlite', 'path' => Sqlite3Driver::MEMORY], null, $this->catalog());
         self::assertInstanceOf(Sqlite3Driver::class, $gateway);
-        self::assertSame(1, (int) $gateway->fetchValue('SELECT 1'));
+        self::assertSame(1, (int) $gateway->fetchValue('SELECT ?', [1]));
         $gateway->close();
         $secret = '/made/up/missing-dir/secret-name.sqlite'; // made-up path that must not leak
         try {

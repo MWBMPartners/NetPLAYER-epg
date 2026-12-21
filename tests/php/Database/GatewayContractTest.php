@@ -153,7 +153,7 @@ abstract class GatewayContractTest extends TestCase
         self::assertNotNull($row);
         self::assertSame(1, $row['flag']); // true became 1
         self::assertSame($bytes, $row['payload']); // blob unchanged
-        $float = $this->gateway->fetchValue('SELECT ? + 0.5', [1.0]); // float binds as double
+        $float = $this->gateway->fetchValue('SELECT ? + ?', [1.0, 0.5]); // float binds as double
         self::assertEqualsWithDelta(1.5, (float) $float, 0.0001);
     }
 
@@ -397,7 +397,7 @@ abstract class GatewayContractTest extends TestCase
         } catch (ConstraintViolationException $e) {
             self::assertSame($kind, $e->kind()); // mapped kind
         }
-        self::assertSame(1, (int) $this->gateway->fetchValue('SELECT 1')); // still usable
+        self::assertSame(1, (int) $this->gateway->fetchValue('SELECT ?', [1])); // still usable
     }
 
     /** A trusted script runs every statement, skips `--` lines, and keeps a semicolon that is not at a line end. */

@@ -107,7 +107,7 @@ final class SqlBuilder
     }
 
     /**
-     * Check caller-supplied SQL: no quote characters, matching placeholder count, allowed param types.
+     * Check caller-supplied SQL: no quote characters, no comment markers, no numeric literals, matching placeholder count, allowed param types.
      *
      * @param string                $sql    SQL text.
      * @param array<mixed>          $params Values in placeholder order.
@@ -118,6 +118,18 @@ final class SqlBuilder
         // Rule 2: no string literals, so no ' or ".
         if (strpos($sql, "'") !== false || strpos($sql, '"') !== false) {
             throw new InvalidQueryException('SQL text must not contain quote characters; bind values instead.');
+        }
+        // Rule 2 (spirit): comment markers can hide the rest of a statement, so they are refused anywhere.
+        foreach (['--', '/*', '*/', '#'] as $marker) {
+            if (strpos($sql, $marker) !== false) {
+                throw new InvalidQueryException('SQL text must not contain comment markers.');
+            }
+        }
+        // Rule 2 (spirit): numbers are values too, so they must be bound. Backticked names may hold digits.
+        $withoutNames = preg_replace('/`[^`]*`/', '``', $sql); // drop backtick-quoted identifiers
+        // A digit not glued to a word, or a leading-dot decimal, is a number token. Docs: https://www.php.net/manual/en/function.preg-match.php
+        if ($withoutNames === null || preg_match('/(?<![A-Za-z0-9_$])[0-9]|(?<![A-Za-z0-9_$])\.[0-9]/', $withoutNames) === 1) {
+            throw new InvalidQueryException('SQL text must not contain numeric literals; bind values instead.');
         }
         // The params must be a plain list (positional binding).
         if (!array_is_list($params)) {

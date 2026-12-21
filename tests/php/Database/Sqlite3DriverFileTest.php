@@ -152,4 +152,60 @@ final class Sqlite3DriverFileTest extends Sqlite3DriverTest
         });
         self::assertSame(0, $pauses); // no retry was needed or taken
     }
+
+    /** A path with a segment named public_html is refused, and the message does not hold the path. */
+    public function testPathUnderPublicHtmlIsRefused(): void
+    {
+        $dir = sys_get_temp_dir() . '/npe-ph-' . bin2hex(random_bytes(4)) . '/public_html'; // made-up folder
+        mkdir($dir, 0700, true);
+        $file = $dir . '/data.sqlite'; // would be web-reachable
+        try {
+            new Sqlite3Driver($file, $this->catalog(), new FixedClock(1));
+            self::fail('Expected ConnectionException.');
+        } catch (\NetPlayerEpg\Database\Exception\ConnectionException $e) {
+            self::assertStringNotContainsString($dir, $e->getMessage()); // path not echoed
+            self::assertStringContainsString('public_html', $e->getMessage()); // reason is named
+        } finally {
+            rmdir($dir);
+            rmdir(dirname($dir));
+        }
+        self::assertFalse(file_exists($file)); // nothing was created
+    }
+
+    /** A folder merely containing the text public_html in a longer name is allowed. */
+    public function testSimilarFolderNameIsAllowed(): void
+    {
+        $dir = sys_get_temp_dir() . '/npe-ph-' . bin2hex(random_bytes(4)) . '/my_public_html_copy'; // not an exact segment
+        mkdir($dir, 0700, true);
+        $file = $dir . '/data.sqlite';
+        $driver = new Sqlite3Driver($file, $this->catalog(), new FixedClock(1)); // no exception
+        $driver->close();
+        foreach ([$file, $file . '-wal', $file . '-shm'] as $f) {
+            if (is_file($f)) {
+                unlink($f);
+            }
+        }
+        rmdir($dir);
+        rmdir(dirname($dir));
+        $this->addToAssertionCount(1);
+    }
+
+    /** An existing file readable by group or others is refused with advice to chmod 0600. */
+    public function testLooseFilePermissionsAreRefused(): void
+    {
+        foreach ([0640, 0604, 0660, 0644] as $mode) {
+            chmod($this->path, $mode); // loosen the made-up file
+            try {
+                new Sqlite3Driver($this->path, $this->catalog(), new FixedClock(1));
+                self::fail('Expected ConnectionException.');
+            } catch (\NetPlayerEpg\Database\Exception\ConnectionException $e) {
+                self::assertStringContainsString('0600', $e->getMessage()); // tells the owner what to do
+                self::assertStringNotContainsString($this->path, $e->getMessage()); // path not echoed
+            }
+        }
+        chmod($this->path, 0600); // restore, so tearDown and later checks are normal
+        $driver = new Sqlite3Driver($this->path, $this->catalog(), new FixedClock(1)); // 0600 is accepted
+        $driver->close();
+        $this->addToAssertionCount(1);
+    }
 }

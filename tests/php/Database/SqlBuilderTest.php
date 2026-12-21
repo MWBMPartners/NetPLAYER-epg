@@ -125,6 +125,67 @@ final class SqlBuilderTest extends TestCase
         SqlBuilder::assertSafe('SELECT "x"', []);
     }
 
+    /**
+     * Caller SQL with a numeric literal is refused (values must be bound).
+     *
+     * @return array<string, array{string}>
+     */
+    public static function numericLiteralProvider(): array
+    {
+        return [
+            'or one equals one' => ['SELECT * FROM `channels` WHERE `id` = 0 OR 1=1'], // classic tautology
+            'limit literal' => ['SELECT * FROM `channels` LIMIT 5'], // limit must be bound
+            'decimal' => ['SELECT * FROM `channels` WHERE `id` = 1.5'], // decimal literal
+            'leading dot' => ['SELECT * FROM `channels` WHERE `id` = .5'], // leading-dot literal
+            'hex' => ['SELECT * FROM `channels` WHERE `id` = 0x1F'], // hex literal
+            'exponent' => ['SELECT * FROM `channels` WHERE `id` = 1e5'], // exponent literal
+        ];
+    }
+
+    /**
+     * A numeric literal in caller SQL is refused.
+     *
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('numericLiteralProvider')]
+    public function testNumericLiteralIsRefused(string $sql): void
+    {
+        $this->expectException(InvalidQueryException::class); // digits outside identifiers
+        SqlBuilder::assertSafe($sql, []);
+    }
+
+    /** Digits inside backticked identifiers or bound values are fine. */
+    public function testDigitsInsideIdentifiersAreAllowed(): void
+    {
+        SqlBuilder::assertSafe('SELECT `value_2` FROM `table_9` WHERE `id` = ? LIMIT ?', [1, 5]); // no exception
+        $this->addToAssertionCount(1); // reaching here is the assertion
+    }
+
+    /**
+     * Caller SQL with a comment marker is refused.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function commentMarkerProvider(): array
+    {
+        return [
+            'dash dash' => ['SELECT * FROM `channels` -- tail'], // line comment
+            'block open' => ['SELECT * FROM `channels` /* x'], // block comment open
+            'block close' => ['SELECT * FROM `channels` */'], // block comment close
+            'hash' => ['SELECT * FROM `channels` # tail'], // MySQL hash comment
+        ];
+    }
+
+    /**
+     * A comment marker in caller SQL is refused.
+     *
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('commentMarkerProvider')]
+    public function testCommentMarkerIsRefused(string $sql): void
+    {
+        $this->expectException(InvalidQueryException::class); // comments can hide SQL
+        SqlBuilder::assertSafe($sql, []);
+    }
+
     /** The placeholder count must equal the parameter count. */
     public function testWrongPlaceholderCountIsRefused(): void
     {
