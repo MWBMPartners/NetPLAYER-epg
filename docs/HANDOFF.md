@@ -1,6 +1,6 @@
 # HANDOFF: NetPLAYER EPG (current state only; overwrite, do not append)
 
-**Updated:** 2026-12-21. **Main LLM:** Claude Code. **Reviewer:** Codex. Any tool may continue (see `docs/STARTING-PROMPT.md`).
+**Updated:** 2026-12-21 (late). **Main LLM:** Claude Code. **Reviewer:** Codex. Any tool may continue (see `docs/STARTING-PROMPT.md`).
 **WIP branch:** `claude/great-gauss-xebwvy` (from `alpha`). **Protected:** main, release-candidate, beta, alpha (A7.1 check is issue #16).
 **Standards that apply:** B1, B2, B3, B4, B5, B6, B7, B8, B11, B12, B13, B14. Not B9, B10.
 
@@ -12,9 +12,10 @@
 - Legacy exports in `_sql/_legacy/exports/` (never commit): `netplayer` (full, 223 MB, 31 tables), `netplayer_epg` and `netplayer_smartchannel` (structure only, no rows).
 
 ## What is next
-1. M2 (`docs/DATABASE-DESIGN.md` section 4): steps 1 to 9 done (to commit 68fe364: repositories for channels, priorities, airings). Left: step 10 merge engine (#27, implements `GuideWriter` from the collector design), step 11 legacy importer (#28).
-2. M3 (`docs/COLLECTOR-DESIGN.md` section 6): steps 1 (migrations 0008/0009), 2 (source register), 3 (clocks, User-Agent, redactor, IP/URL policy) and 4 (cURL transport, fakes) are committed (to 5331ff4). In progress, built by Sonnet agents: step 5 SafeHttpClient, step 7 SnapshotStore, step 8 JobQueue. Then 6 PoliteFetcher, 9 Provider and GuideWriter, 10 Worker, 11 GapFinder, 12 RadioDNS adapter, 13 end to end. Not yet independently reviewed by Codex: M2 step 9 and M3 steps 1 to 4.
-3. Open M0/M1 leftovers: #14 wiki (needs first page), #16 branches and protection, #18 retire the Python prototype (only after PHP equivalents), #19 source sign-offs. CI still needs a job for `bin/check-source-register.php`.
+1. M2 and M3 build steps are all committed (to 8f5a448): database layer, repositories, merge engine (#27), legacy importer (#28), collector (HTTP client, polite fetcher, snapshots, job queue, worker, gap finder, Provider interface, RadioDNS adapter on fixtures, `bin/collector.php`, `docs/COLLECTOR-CRON.md`).
+2. Codex review (A6): round 1 found 3 serious issues in the fetch layer (fixed 8f5a448, fix not yet re-checked) and 3 more in the worker/legacy/CLI (2 being fixed, 1 tracked as #101). Next: re-check the fixes only, then review M2 steps 1-8 remainder if any, then run M2/M3 acceptance end to end (M3 step 13: queued job to `resolved_airings` on SQLite with fixtures, replay gives the same content_hash).
+3. Not built: dead-letter list/requeue/discard command (#100). CI has no job yet for `bin/check-source-register.php`. Real run of the legacy importer on the full export (time and memory of ~29k guide rows) is untested.
+4. Open M0/M1 leftovers: #14 wiki, #16 branches and protection, #18 retire the Python prototype (after PHP equivalents), #19 source sign-offs.
 
 ## Waiting on the owner
 - #43 apply for Radioplayer developer account + RadioDNS ClientID. #44 BBC Developer Portal. #50 Radio Times / Digiguide licences. #77 paid-listings budget (before M10).
