@@ -129,3 +129,8 @@ These need new issues. That is tracker work, not an owner decision:
    - (a) Yes, but only for a separate download-only key type that can fetch files and nothing else, with the key removed from every log. **Recommended.**
    - (b) No.
    With (a), a partner's users paste one address into their player, but anyone who sees that address (a screenshot or forum post) can download the guide until the key is revoked. With (b), those users cannot use the guide at all.
+
+## Answers (2026-12-21)
+The questions above were answered by the owner or settled from their principles. Records: docs/decisions/D-018 to D-026.
+1. The NetPLAYER app reaches the API through a NetPLAYER server, never directly from viewers' devices (D-018).
+2. A separate download-only key type may travel in the guide's web address (D-022).

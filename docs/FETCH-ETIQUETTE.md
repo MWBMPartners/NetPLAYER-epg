@@ -115,3 +115,10 @@ There are two independent switches. Either one stops a provider:
    - (a) Admin dashboard only (#62).
    - (b) Dashboard plus email to a role mailbox. **Recommended.**
    With (a), a block can go unnoticed for days while viewers see out-of-date guides. (b) needs an outgoing email service, which adds one outside service to `docs/DATA-INVENTORY.md` and one login to `docs/SECRETS.md`.
+
+## Answers (2026-12-21)
+The questions above were answered by the owner or settled from their principles. Records: docs/decisions/D-018 to D-026.
+1. User-Agent contact: role mailbox plus web page (D-019). The mailbox and page address are still to be chosen by the owner.
+2. robots.txt disallow is never overridden (D-026, applied reading).
+3. After a legal complaint we stop serving as well as collecting (D-026, applied reading).
+4. Blocks are reported on the dashboard and by email to the role mailbox (D-026, applied reading).

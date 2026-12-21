@@ -1,6 +1,6 @@
 # Project Plan: NetPLAYER EPG
 
-**Written:** 2026-12-20. **Status:** approved starting plan. Decisions D-001 to D-017 in `docs/decisions/` shape it.
+**Written:** 2026-12-20. **Status:** approved starting plan. Decisions D-001 to D-026 in `docs/decisions/` shape it.
 **Tracker (the source of truth for what is and is not done):** GitHub issues, milestones M0 to M12, and Project board https://github.com/orgs/MWBMPartners/projects/17. This file says the order and the thinking; it does not say what is done.
 
 ## What we are building (plain English)

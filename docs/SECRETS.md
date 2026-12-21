@@ -85,3 +85,8 @@ None of these is ever in git. The repo carries only `config/*.example.*` files w
    - (b) With the server backups.
    - (c) Nowhere.
    With (b), one stolen backup reveals every provider credential. With (c), losing the server means re-entering every provider credential, and every admin has to set up their two-factor app again.
+
+## Answers (2026-12-21)
+The questions above were answered by the owner or settled from their principles. Records: docs/decisions/D-018 to D-026.
+1. No SSH on the current host, so secrets are set by the write-only admin form (D-020).
+2. The offline copy of the master key lives in the owner's password manager (D-026, applied reading).

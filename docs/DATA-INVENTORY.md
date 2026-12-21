@@ -79,3 +79,11 @@ A nightly clean-up job deletes or pseudonymises each kind of row when its period
    With (a), old NetPLAYER customers' data no longer sits on a laptop. With (b) or (c), keeping it needs its own lawful basis and retention period, and a lost or stolen laptop would be a personal-data breach that may have to be reported to the ICO. A live copy elsewhere, if the old service still runs, is not affected.
 4. **Who receives privacy requests?** Recommended: a role mailbox on a domain you own, named in the privacy notice. Without one, people cannot use their rights, and requests must be answered within a month.
 5. **Do you confirm the proposed lawful bases?** This is a legal decision for the owner (B5). Recommended: confirm them as proposed, or take legal advice first. A wrong basis leaves MWBM open to action by the ICO.
+
+## Answers (2026-12-21)
+The questions above were answered by the owner or settled from their principles. Records: docs/decisions/D-018 to D-026.
+1. Retention: activity logs 365 days by default as a setting, other periods as drafted (D-024).
+2. Past airings are kept permanently; the default served look-back is 1 day, up to 7 by parameter (D-023). Row 2's database period is therefore: for ever.
+3. After the #28 import the full legacy exports are deleted by the owner; a trimmed copy stays (D-021).
+4. Privacy requests go to a role mailbox (D-026, applied reading).
+5. Lawful bases confirmed as drafted (D-025).

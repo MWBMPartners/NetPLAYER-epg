@@ -38,3 +38,12 @@ At every documentation sweep, read the register against the code and the instruc
 | [D-015](D-015-internal-json-window-structure-sources-and-flags.md) | 2026-12-20 | How is the internal JSON file laid out? | In force (part) |
 | [D-016](D-016-all-api-timestamps-are-utc.md) | 2026-12-20 | What time format do API responses and files use? | In force (part) |
 | [D-017](D-017-internal-json-carries-both-unix-and-iso-times.md) | 2026-12-20 | Does the internal JSON write times as numbers, as text, or both? | In force |
+| [D-018](D-018-how-the-netplayer-app-reaches-the-api.md) | 2026-12-21 | How does the NetPLAYER app get guide data from this system? | In force |
+| [D-019](D-019-what-contact-goes-in-the-collector-user-agent.md) | 2026-12-21 | What contact details go in the collector's User-Agent (its name tag sent to providers)? | In force |
+| [D-020](D-020-hosting-has-no-ssh-so-secrets-use-a-write-only-admin-form.md) | 2026-12-21 | Does the hosting account give SSH access? | In force |
+| [D-021](D-021-legacy-export-files-deleted-after-import-keep-trimmed-copy.md) | 2026-12-21 | What happens to the full legacy export files after the #28 import? | In force |
+| [D-022](D-022-download-only-key-may-go-in-the-guide-web-address.md) | 2026-12-21 | May an API key be carried inside the guide's web address for IPTV players? | In force |
+| [D-023](D-023-past-airings-kept-for-ever-served-one-day-back-by-default.md) | 2026-12-21 | How long are past airings kept, and how far back are they served? | In force |
+| [D-024](D-024-activity-logs-kept-much-longer-other-periods-as-drafted.md) | 2026-12-21 | How long are logs and personal-data records kept? | In force |
+| [D-025](D-025-lawful-bases-confirmed-as-drafted.md) | 2026-12-21 | Are the proposed lawful bases for holding personal data confirmed? | In force |
+| [D-026](D-026-safe-defaults-applied-from-principles-for-m1-policy-questions.md) | 2026-12-21 | Which M1 policy questions were settled from the owner's principles rather than asked? | In force |
