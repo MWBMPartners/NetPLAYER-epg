@@ -1247,4 +1247,74 @@ abstract class PoliteFetcherContractTest extends CollectorDbTestCase
         self::assertSame('budget', $outcome->reason);
         self::assertSame(1, $this->sent());
     }
+
+    /** A provider switched off while the first robots.txt request is in flight gets no redirect request. */
+    public function testSwitchedOffWhileRobotsRedirectIsInFlight(): void
+    {
+        $this->forgetRobots();
+        $path = $this->folder . DIRECTORY_SEPARATOR . 'disabled-providers.txt';
+        $this->transport->script(self::ROBOTS, $this->reply(302, ['location' => ['/robots2.txt']]));
+        $this->transport->script('https://feed.test.invalid/robots2.txt', $this->reply(404));
+        $this->transport->onSend = static function () use ($path): void {
+            file_put_contents($path, "prov-a\n");
+        };
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Deferred, $outcome->kind);
+        self::assertSame('switched_off', $outcome->reason);
+        self::assertSame(1, $this->sent());
+    }
+
+    /** Every robots.txt redirect hop takes a budget token and waits the provider's gap. */
+    public function testRobotsRedirectHopsAreBudgetedAndPaced(): void
+    {
+        $this->forgetRobots();
+        $this->build(2, 2000, 3);
+        $this->transport->script(self::ROBOTS, $this->reply(302, ['location' => ['/robots2.txt']]));
+        $this->transport->script('https://feed.test.invalid/robots2.txt', $this->reply(404));
+        $this->transport->script(self::DATA, $this->ok());
+        self::assertSame(OutcomeKind::Ok, $this->fetch()->kind);
+        // The redirect hop and the data request each waited out the gap.
+        self::assertCount(2, $this->sleeper->calls);
+        self::assertGreaterThanOrEqual(2000, $this->sleeper->calls[0]);
+        // Three tokens used (robots, its redirect, data): none left.
+        self::assertSame('budget', $this->fetch()->reason);
+    }
+
+    /** With the budget gone after the first robots.txt request, the redirect is not followed and nothing is stored. */
+    public function testBudgetStopsRobotsRedirect(): void
+    {
+        $this->forgetRobots();
+        $this->build(2, 0, 1);
+        $this->transport->script(self::ROBOTS, $this->reply(302, ['location' => ['/robots2.txt']]));
+        $this->transport->script('https://feed.test.invalid/robots2.txt', $this->reply(404));
+        $outcome = $this->fetch();
+        self::assertSame('budget', $outcome->reason);
+        self::assertSame(1, $this->sent());
+    }
+
+    /** A robots.txt redirect that leaves the host list is a failed read: disallow-all, nothing sent there. */
+    public function testRobotsRedirectToUnlistedHostIsDisallowAll(): void
+    {
+        $this->forgetRobots();
+        $this->transport->script(self::ROBOTS, $this->reply(302, ['location' => ['https://elsewhere.test.invalid/robots.txt']]));
+        $outcome = $this->fetch();
+        self::assertSame('robots_unavailable', $outcome->reason);
+        self::assertSame('disallow_all', $this->robots->status(self::HOST));
+        self::assertSame(1, $this->sent());
+    }
+
+    /** More than three robots.txt redirects is a failed read. */
+    public function testRobotsTooManyRedirectsIsDisallowAll(): void
+    {
+        $this->forgetRobots();
+        $this->build(2, 0, 20);
+        $this->transport->script(self::ROBOTS, $this->reply(302, ['location' => ['/r1']]));
+        $this->transport->script('https://feed.test.invalid/r1', $this->reply(302, ['location' => ['/r2']]));
+        $this->transport->script('https://feed.test.invalid/r2', $this->reply(302, ['location' => ['/r3']]));
+        $this->transport->script('https://feed.test.invalid/r3', $this->reply(302, ['location' => ['/r4']]));
+        $this->transport->script('https://feed.test.invalid/r4', $this->reply(404));
+        self::assertSame('robots_unavailable', $this->fetch()->reason);
+        self::assertSame('disallow_all', $this->robots->status(self::HOST));
+        self::assertSame(4, $this->sent());
+    }
 }

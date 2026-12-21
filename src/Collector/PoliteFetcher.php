@@ -366,19 +366,72 @@ final class PoliteFetcher
             $this->bucket->refund($provider->sourceId, $provider->dailyBudget, $this->clock->nowMs());
             return FetchOutcome::deferred('deadline', null);
         }
-        // Ask for the file (https only; the size is capped at 512 KiB).
+        // Ask for the file (https only; the size is capped at 512 KiB), one hop at a time like any other request.
         $request = new OutboundRequest('https://' . $host . '/robots.txt', ['Accept' => 'text/plain'], [], ['text/plain'], RobotsPolicy::MAX_BYTES);
-        try {
-            $reply = $this->client->get($request, $provider->policy, $deadlineMs);
-            // A reply (any status) is stored by the rules in RobotsPolicy.
-            $this->robots->recordReply($host, $reply->status, $reply->body, $this->clock->now());
-        } catch (RequestRefused | TransportFailed $problem) {
-            // Refused, timed out or too many redirects: everything is disallowed until it can be read.
-            $this->robots->recordFailure($host, $this->clock->now());
+        $hops = 0;
+        $hopHost = $host;
+        // The politeness steps run again before every redirect hop (never robots.txt for robots.txt itself).
+        while (true) {
+            try {
+                $result = $this->client->hop($request, $provider->policy, $deadlineMs, $hops);
+            } catch (RequestRefused | TransportFailed $problem) {
+                // Refused, timed out or too many redirects: everything is disallowed until it can be read.
+                $this->robots->recordFailure($host, $this->clock->now());
+                $this->markPaced($provider, $hopHost);
+                return null;
+            }
+            // Whatever happened, the next request to this host waits its gap.
+            $this->markPaced($provider, $hopHost);
+            // Not a redirect: a reply (any status) is stored by the rules in RobotsPolicy.
+            if ($result->next === null) {
+                $this->robots->recordReply($host, $result->reply->status, $result->reply->body, $this->clock->now());
+                return null;
+            }
+            // A redirect. The limit of 3 was already enforced by the client; now our own rules for the next hop.
+            $request = $result->next;
+            $hops++;
+            try {
+                $nextParsed = UrlPolicy::check($request->url, $provider->policy->httpHosts, $provider->policy->extraPorts);
+            } catch (RequestRefused $refused) {
+                $this->robots->recordFailure($host, $this->clock->now());
+                return null;
+            }
+            // Leaving the provider's host list is a failed read.
+            if (!in_array($nextParsed->host, $provider->policy->hosts, true)) {
+                $this->robots->recordFailure($host, $this->clock->now());
+                return null;
+            }
+            $hopHost = $nextParsed->host;
+            $stop = $this->beforeRobotsRedirectHop($provider, $hopHost, $deadlineMs);
+            if ($stop !== null) {
+                return $stop;
+            }
         }
-        // The next request to this host waits its gap.
-        $this->markPaced($provider, $host);
-        return null;
+    }
+
+    /**
+     * What must hold before a robots.txt redirect hop is sent: switches, breaker, the source-wide wait, then budget and
+     * pacing. robots.txt is not checked against robots.txt.
+     *
+     * @param ProviderRef $provider The provider.
+     * @param string $host The redirect target's host (already on the provider's list).
+     * @param int $deadlineMs The deadline.
+     * @return FetchOutcome|null A Deferred outcome when the hop may not be sent now (nothing is stored), otherwise null.
+     */
+    private function beforeRobotsRedirectHop(ProviderRef $provider, string $host, int $deadlineMs): ?FetchOutcome
+    {
+        // Switches and the breaker, as at the start.
+        $stop = $this->recheck($provider);
+        if ($stop !== null) {
+            return $stop;
+        }
+        // The source-wide wait after a 429 or 503.
+        $waitUntil = $this->throttle->retryAfterUntil($provider->sourceId);
+        if ($waitUntil !== null && $waitUntil > $this->clock->now()) {
+            return FetchOutcome::deferred('throttled', $waitUntil * 1000);
+        }
+        // The budget and pacing for this hop.
+        return $this->takeBudgetAndPace($provider, $host, $deadlineMs);
     }
 
     /**
