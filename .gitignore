@@ -11,6 +11,7 @@ _sql/_legacy/
 # Real settings hold passwords: only the example is committed
 /config/*.php
 !/config/database.example.php
+!/config/collector.example.php
 
 # Runtime folders: keep the folder, never its contents
 /storage/locks/*
