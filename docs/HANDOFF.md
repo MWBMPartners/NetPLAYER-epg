@@ -1,6 +1,6 @@
 # HANDOFF: NetPLAYER EPG (current state only; overwrite, do not append)
 
-**Updated:** 2026-12-20. **Main LLM:** Claude Code. **Reviewer:** Codex. Any tool may continue (see `docs/STARTING-PROMPT.md`).
+**Updated:** 2026-12-21. **Main LLM:** Claude Code. **Reviewer:** Codex. Any tool may continue (see `docs/STARTING-PROMPT.md`).
 **WIP branch:** `claude/great-gauss-xebwvy` (from `alpha`). **Protected:** main, release-candidate, beta, alpha (A7.1 check is issue #16).
 **Standards that apply:** B1, B2, B3, B4, B5, B6, B7, B8, B11, B12, B13, B14. Not B9, B10.
 
@@ -11,9 +11,10 @@
 - Written: PROJECT-PLAN, GOALS, REQUIREMENTS, STARTING-PROMPT, decision register, `.llm-rules/` copy (v3.6.0), `_sql/_legacy/` gitignored.
 - Legacy exports in `_sql/_legacy/exports/` (never commit): `netplayer` (full, 223 MB, 31 tables), `netplayer_epg` and `netplayer_smartchannel` (structure only, no rows).
 
-## What is next (first unfinished in M0)
-1. #10 handoff pointers, #12 decisions shape check in CI, #13 tool-neutral AGENTS.md (done in this commit, verify), #14 wiki skeleton, #15 CI skeleton, #16 branch protection, #17 THIRD-PARTY-NOTICES.
-2. M1 (#19 to #23): source register and security policy, before any collecting.
+## What is next
+1. M2 (`docs/DATABASE-DESIGN.md`, section 4 build plan): steps 1 to 7 are done (schema.json, gateway, SQLite and MySQLi drivers, migration runner, migrations 0001 to 0006, CI). In progress: step 8 (seed migration 0007, settings and source repositories, issue #29) and the Codex review of the runner and migrations. Then step 9 (channel/priority/airing repositories), step 10 (merge engine, #27), step 11 (legacy importer, #28). Each build step goes to a Sonnet or Haiku agent with the tests named in the plan; 3-attempt retry limit.
+2. Then M3 (collector engine: HTTP client #30, worker #31, snapshots #32, gap finder #33).
+3. Open M0/M1 leftovers: #14 wiki (needs first page), #16 branches and protection, #18 retire the Python prototype (only after PHP equivalents), #19 source sign-offs.
 
 ## Waiting on the owner
 - #43 apply for Radioplayer developer account + RadioDNS ClientID. #44 BBC Developer Portal. #50 Radio Times / Digiguide licences. #77 paid-listings budget (before M10).
@@ -22,4 +23,7 @@
 - M1 drafts (docs/FETCH-ETIQUETTE.md, THREAT-MODEL.md, SECRETS.md, DATA-INVENTORY.md) are answered (D-018 to D-026); the owner still needs to choose the collector's role mailbox and web page (D-019), and the privacy notice text is not written.
 
 ## Not yet done / not verified
-- Code so far: the decision-register check (`bin/check-decisions.php`), CI workflow (`.github/workflows/ci.yml`: register check, PHP lint 8.4/8.5/8.6, JSON syntax, gitleaks) and grouped Dependabot. No application code or PHPUnit tests yet; PHPUnit, PHPStan, code style, audit and licence jobs now run; schema validation and the web checks arrive with the code that needs them (#15). CI runs on GitHub (the billing block, #87, was cleared when the repo went public): 11 jobs green. The old Python prototype and its 16 tests remain until #18. Codex round 1 (3 findings, fixed in 9d4b238) and round 2 (2 findings: stale handoff wording, fixed here; CI lacks the later B11 jobs, tracked in #15) are done. Wiki not yet created (needs a first page).
+- Built so far: decision-register check, database gateway with SQLite and MySQLi/MariaDB drivers, migration runner, migrations 0001 to 0006, `_sql/schema/schema.json`. CI (`.github/workflows/ci.yml`, 18 jobs) is green: register check, PHP lint and PHPUnit on 8.4/8.5/8.6, PHPStan level 8, code style, gitleaks, audit and licences, database tests on real MySQL 8.4 and MariaDB 11.4, migration checks and sqlfluff. Dependabot grouped per target branch.
+- Reviews: Codex reviewed the planning docs (rounds 1 and 2) and the database layer (round 1: 4 serious findings fixed in ea94f1c; round 2 re-check clean apart from #94). The migration runner and migrations are with Codex now.
+- Not run anywhere: PHP 8.4 and 8.5 locally (CI covers them), MySQL 8.0, TLS to a real server. The M1 policy documents are Opus drafts, answered by the owner, not yet independently reviewed.
+- The old Python prototype and its 16 tests remain until #18. Wiki not yet created (needs a first page).
