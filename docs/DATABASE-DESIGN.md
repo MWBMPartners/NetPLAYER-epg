@@ -185,3 +185,6 @@ None: every choice above is technical or follows a decision record. Three applie
 1. Legacy contact emails, ad-client IDs, social links, geo points and stream URLs are not imported. D-009 names the tables, not the columns, so B5 minimum data applies.
 2. Request logs keep full rows for 365 days and are then deleted, with no daily-count stage. D-024 replaced the 30-day figure in data inventory row 6.
 3. Legacy `datetime` columns, which carry no time zone, are read as UK time.
+
+## Plan closing line
+_Steps 1 to 11 landed (commits `59d3c26` to `b58a15f`; Codex round 1 fixes in `ea94f1c`). Nothing remains from this plan except the untested full-size legacy import, tracked on the issue board._

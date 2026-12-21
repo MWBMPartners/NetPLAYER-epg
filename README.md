@@ -5,10 +5,31 @@ NetPLAYER EPG collects programme guide information ("EPG" – Electronic Program
 channel) from UK TV and radio providers, and prepares it for **NetPLAYER**. The planned output layout is sketched
 in [`NetPLAYER-NACS.schema.txt`](NetPLAYER-NACS.schema.txt).
 
-> **Direction changed (2026-12-20):** this project is being rebuilt as a PHP system. Read `docs/PROJECT-PLAN.md`. The Python notes below describe the old prototype, which will be retired (issue #18).
+> **Direction changed (2026-12-20):** this project is being rebuilt as a PHP system. Read `docs/PROJECT-PLAN.md`; the current state is in `docs/HANDOFF.md`. The Python notes further down describe the old prototype, which will be retired (issue #18).
 >
-> **Status: early development.** The program starts and runs, and builds the right web addresses for Bauer Radio
-> and Freely. It does not yet download or save guide data. Most other providers are research notes for now.
+> **Status: early development (PHP).** Built so far: the database layer, the merge engine, the legacy importer and the collector engine with one reference provider on fixtures. Nothing is fetched from a real provider yet (sources need the owner's sign-off, `docs/sources/`), and there is no API or admin screen yet.
+
+## The PHP system
+
+Needs PHP 8.4 or newer and [Composer](https://getcomposer.org/). Copy `config/database.example.php` and `config/collector.example.php` to `config/database.php` and `config/collector.php` (git ignores the copies) and fill them in.
+
+```bash
+composer install
+composer test        # PHPUnit
+composer stan        # PHPStan level 8
+composer cs          # code style
+php bin/migrate.php up                       # create or update the database
+php bin/collector.php status                 # providers, queue and dead letters
+php bin/collector.php run                    # one time-boxed collector run (cron calls this; see docs/COLLECTOR-CRON.md)
+php bin/import-legacy.php --file=_sql/_legacy/exports/NAME.sql --dry-run
+php bin/check-decisions.php                  # decision register check (also run in CI)
+```
+
+Documents: `docs/GOALS.md`, `docs/REQUIREMENTS.md`, `docs/PROJECT-PLAN.md`, `docs/DATABASE-DESIGN.md`, `docs/COLLECTOR-DESIGN.md`, `docs/COLLECTOR-CRON.md`, `docs/FETCH-ETIQUETTE.md`, `docs/THREAT-MODEL.md`, `docs/SECRETS.md`, `docs/DATA-INVENTORY.md`, `docs/sources/` (source register) and `docs/decisions/` (every owner decision).
+
+## The old Python prototype
+
+> It starts and builds the right web addresses for Bauer Radio and Freely. It does not download or save guide data.
 
 ## Requirements
 
@@ -76,5 +97,5 @@ The tests don't need internet access; replies from the providers' websites are s
 - The Python files use Windows-style line endings (CRLF). Please keep them that way.
 - Timestamps are worked out for the `Europe/London` timezone by default and handle summer/winter time.
 - See [CHANGELOG.md](CHANGELOG.md) for what has changed.
-- AI assistants (Claude Code, Codex, etc.): start with [`.claude/HANDOFF.md`](.claude/HANDOFF.md) and
+- AI assistants (Claude Code, Codex, etc.): start with [`docs/HANDOFF.md`](docs/HANDOFF.md) and
   [`AGENTS.md`](AGENTS.md).

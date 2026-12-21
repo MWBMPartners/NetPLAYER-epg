@@ -58,4 +58,4 @@ Opus plans, analyses and reviews (High effort, one agent at a time). Sonnet or H
 8. **Scope creep (18 providers).** Gated milestones, one provider at a time, decision register.
 
 ## Plan closing line
-_Open: no work has landed against this plan yet._
+_Open: M0 to M3 are built (M2 steps 1 to 11, M3 steps 1 to 13; see `docs/HANDOFF.md` and the issue tracker for what remains). M4 onwards not started._

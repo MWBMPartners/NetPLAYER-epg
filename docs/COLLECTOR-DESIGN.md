@@ -284,3 +284,6 @@ Every step must:
    Either way M3 is not held up: every block and pause is written to `audit_log` and shown on the dashboard (#62), and the email sender is a small later step.
 
 Existing owner actions that stop live fetching (not new questions): the role mailbox and web page for the User-Agent (D-019, #20; the collector refuses to send anything until they are set), the ClientID (#43), and source sign-offs (#19).
+
+## Plan closing line
+_Steps 1 to 13 landed (commits `e5561c3` to `c404e3b`, then Codex fixes `8f5a448`, `59cc44d`, `ff824e2`). The open question above was answered by D-027 (alert emails go through an email-sending service); the sender itself is a later step. Follow-ups #100 to #103 are tracked as issues._
