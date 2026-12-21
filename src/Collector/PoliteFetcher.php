@@ -16,9 +16,10 @@ use NetPlayerEpg\Database\SettingsRepository;
  * Makes one GET to a provider, in the design's order, and says how it ended as a FetchOutcome. It never throws for
  * a provider's behaviour: refusals, failures and waits are all outcomes. The worker (step 10) maps them to job results.
  *
- * Known limit: redirects are followed inside SafeHttpClient (at most 3 hops, every hop checked against the provider's
- * host list), so the switches, pacing and budget are checked once before the request and once more after any wait,
- * not again between the hops of one request.
+ * Redirects are followed here, one hop at a time (SafeHttpClient::hop(), at most 3 redirects, every hop checked against
+ * the provider's host list). Before EVERY hop the full politeness sequence runs again: switches, breaker, the source-wide
+ * wait, robots.txt for the destination host and path, the budget, and pacing. A provider switched off, paused or
+ * disallowed mid-chain gets no further request.
  */
 final class PoliteFetcher
 {
@@ -102,12 +103,100 @@ final class PoliteFetcher
         if ($robotsOutcome !== null) {
             return $robotsOutcome;
         }
-        // Step 5: a fresh copy needs no request at all.
-        $entry = $this->cache->find($provider->sourceId, $redacted);
+        // Step 5: a fresh copy needs no request at all. The cache is keyed by the full address, secrets included.
+        $entry = $this->cache->find($provider->sourceId, $step->url);
         $fresh = $this->freshSnapshot($entry, $this->clock->now());
         if ($fresh !== null) {
             return FetchOutcome::notModified($fresh, 'fresh', null);
         }
+        // Steps 6 and 7: the budget and pacing for the first hop.
+        $notNow = $this->takeBudgetAndPace($provider, $host, $deadlineMs);
+        if ($notNow !== null) {
+            return $notNow;
+        }
+        // Step 8: send. If this request ends a pause, it is the one trial.
+        $this->breaker->startTrial($provider->sourceId, $this->clock->now());
+        $request = $this->buildRequest($step, $entry);
+        $sent = $this->sendHops($provider, $request, $host, $deadlineMs);
+        // A refusal, fault or stop ends here.
+        if ($sent instanceof FetchOutcome) {
+            return $sent;
+        }
+        // A reply: classify it.
+        return $this->classify($provider, $step, $sent, $redacted, $entry, $futureDay);
+    }
+
+    /**
+     * Sends the request one hop at a time, running the politeness steps again before every redirect hop.
+     *
+     * @param ProviderRef $provider The provider.
+     * @param OutboundRequest $first The first hop's request.
+     * @param string $host The first hop's host.
+     * @param int $deadlineMs The deadline.
+     * @return HttpReply|FetchOutcome The final reply, or the outcome that ended the chain (nothing more was sent).
+     */
+    private function sendHops(ProviderRef $provider, OutboundRequest $first, string $host, int $deadlineMs): HttpReply|FetchOutcome
+    {
+        $request = $first;
+        $startedMs = $this->clock->nowMs();
+        $permanentTo = null;
+        $hops = 0;
+        $hopHost = $host;
+        // One hop at a time; the politeness steps run again before each redirect hop.
+        while (true) {
+            try {
+                $result = $this->client->hop($request, $provider->policy, $deadlineMs, $hops);
+            } catch (RequestRefused $refused) {
+                // Permanent: our own safety rules said no. Not the provider's fault, so the breaker is not touched.
+                $this->markPaced($provider, $hopHost);
+                return FetchOutcome::refused($refused->getReason(), null);
+            } catch (TransportFailed $failed) {
+                // A retryable fault counts against the provider; a permanent one (a size cap) is a refusal.
+                $this->markPaced($provider, $hopHost);
+                if ($failed->isRetryable()) {
+                    $this->breaker->recordFailure($provider->sourceId, $this->clock->now());
+                    return FetchOutcome::transient($failed->getReason(), null);
+                }
+                return FetchOutcome::refused($failed->getReason(), null);
+            }
+            // Whatever happened, the next request to this host waits its gap.
+            $this->markPaced($provider, $hopHost);
+            // The first permanent move is reported.
+            if ($permanentTo === null) {
+                $permanentTo = $result->permanentTo;
+            }
+            // Not a redirect: this is the answer.
+            if ($result->next === null) {
+                $final = $result->reply;
+                return new HttpReply($final->status, $final->headers, $final->body, $final->finalUrl, $final->primaryIp, $hops, $permanentTo, $this->clock->nowMs() - $startedMs);
+            }
+            // A redirect. The hop limit was already enforced by the client; now our own rules for the next hop.
+            $request = $result->next;
+            $hops++;
+            try {
+                $nextParsed = UrlPolicy::check($request->url, $provider->policy->httpHosts, $provider->policy->extraPorts);
+            } catch (RequestRefused $refused) {
+                return FetchOutcome::refused($refused->getReason(), null);
+            }
+            $hopHost = $nextParsed->host;
+            $stop = $this->beforeRedirectHop($provider, $nextParsed, $deadlineMs);
+            if ($stop !== null) {
+                return $stop;
+            }
+        }
+    }
+
+    /**
+     * Steps 6 and 7 (and the look-again after the wait) for one request: takes a budget token, waits the gap, and gives the
+     * token back when the request cannot be sent after all.
+     *
+     * @param ProviderRef $provider The provider.
+     * @param string $host The host about to be asked.
+     * @param int $deadlineMs The deadline.
+     * @return FetchOutcome|null A Deferred outcome when the request may not be sent now, otherwise null.
+     */
+    private function takeBudgetAndPace(ProviderRef $provider, string $host, int $deadlineMs): ?FetchOutcome
+    {
         // Step 6: the budget.
         $nowMs = $this->clock->nowMs();
         $budget = $this->bucket->tryTake($provider->sourceId, $provider->dailyBudget, $nowMs);
@@ -136,34 +225,41 @@ final class PoliteFetcher
             $this->bucket->refund($provider->sourceId, $provider->dailyBudget, $this->clock->nowMs());
             return FetchOutcome::deferred('deadline', null);
         }
-        // Step 8: send. If this request ends a pause, it is the one trial.
-        $this->breaker->startTrial($provider->sourceId, $this->clock->now());
-        $request = $this->buildRequest($step, $entry);
-        $reply = null;
-        $failure = null;
-        try {
-            $reply = $this->client->get($request, $provider->policy, $deadlineMs);
-        } catch (RequestRefused $refused) {
-            // Permanent: our own safety rules said no. Not the provider's fault, so the breaker is not touched.
-            $failure = FetchOutcome::refused($refused->getReason(), null);
-        } catch (TransportFailed $failed) {
-            // A retryable fault counts against the provider; a permanent one (a size cap) is a refusal.
-            if ($failed->isRetryable()) {
-                $this->breaker->recordFailure($provider->sourceId, $this->clock->now());
-                $failure = FetchOutcome::transient($failed->getReason(), null);
-            } else {
-                $failure = FetchOutcome::refused($failed->getReason(), null);
-            }
+        return null;
+    }
+
+    /**
+     * Everything that must hold before a redirect hop is sent: the host list, the switches, the breaker, the source-wide
+     * wait, robots.txt for the destination, then the budget and pacing.
+     *
+     * @param ProviderRef $provider The provider.
+     * @param ParsedUrl $parsed The redirect target, already through UrlPolicy.
+     * @param int $deadlineMs The deadline.
+     * @return FetchOutcome|null An outcome that ends the fetch (nothing more is sent), or null to send the hop.
+     */
+    private function beforeRedirectHop(ProviderRef $provider, ParsedUrl $parsed, int $deadlineMs): ?FetchOutcome
+    {
+        // The destination must be on the provider's list before anything is asked of it (including robots.txt).
+        if (!in_array($parsed->host, $provider->policy->hosts, true)) {
+            return FetchOutcome::refused('host_not_allowed', null);
         }
-        // Whatever happened, the next request to this host waits its gap.
-        $this->markPaced($provider, $host);
-        // A refusal or fault ends here.
-        if ($failure !== null) {
-            return $failure;
+        // Switches and the breaker, as at the start.
+        $stop = $this->recheck($provider);
+        if ($stop !== null) {
+            return $stop;
         }
-        // A reply: classify it.
-        assert($reply instanceof HttpReply);
-        return $this->classify($provider, $step, $reply, $redacted, $entry, $futureDay);
+        // The source-wide wait after a 429 or 503.
+        $waitUntil = $this->throttle->retryAfterUntil($provider->sourceId);
+        if ($waitUntil !== null && $waitUntil > $this->clock->now()) {
+            return FetchOutcome::deferred('throttled', $waitUntil * 1000);
+        }
+        // robots.txt for the destination host and path (read through the same budget and pacing when due).
+        $robotsOutcome = $this->robotsStep($provider, $parsed->host, $parsed->pathAndQuery, $deadlineMs);
+        if ($robotsOutcome !== null) {
+            return $robotsOutcome;
+        }
+        // The budget and pacing for this hop.
+        return $this->takeBudgetAndPace($provider, $parsed->host, $deadlineMs);
     }
 
     /**
@@ -365,7 +461,7 @@ final class PoliteFetcher
                 return FetchOutcome::transient('unexpected_304', $reply);
             }
             $control = CacheControl::fromHeader($this->joined($reply, 'cache-control'));
-            $this->cache->refresh($provider->sourceId, $redacted, $reply->firstHeader('etag'), $reply->firstHeader('last-modified'), $this->maxAgeUntil($control, $nowSec), $nowSec);
+            $this->cache->refresh($provider->sourceId, $step->url, $reply->firstHeader('etag'), $reply->firstHeader('last-modified'), $this->maxAgeUntil($control, $nowSec), $nowSec);
             $this->breaker->recordSuccess($provider->sourceId, $nowSec);
             return FetchOutcome::notModified($entry->lastSnapshotId, 'not_modified', $reply);
         }
@@ -429,7 +525,7 @@ final class PoliteFetcher
         $snapshotId = null;
         if ($control->noStore) {
             // Never keep anything about this address.
-            $this->cache->forget($provider->sourceId, $redacted);
+            $this->cache->forget($provider->sourceId, $step->url);
         } else {
             // The same body as the last saved one: parsing can be skipped.
             if ($entry !== null && $entry->lastSha256 === $hash && $entry->lastSnapshotId !== null) {
@@ -437,7 +533,7 @@ final class PoliteFetcher
                 $snapshotId = $entry->lastSnapshotId;
             }
             // Store the validators. A new body has no saved snapshot yet; whoever saves it records it.
-            $this->cache->store($provider->sourceId, $redacted, $reply->firstHeader('etag'), $reply->firstHeader('last-modified'), $this->maxAgeUntil($control, $nowSec), $hash, $snapshotId, $nowSec);
+            $this->cache->store($provider->sourceId, $step->url, $redacted, $reply->firstHeader('etag'), $reply->firstHeader('last-modified'), $this->maxAgeUntil($control, $nowSec), $hash, $snapshotId, $nowSec);
         }
         // A good reply closes the breaker and resets the escalation.
         $this->breaker->recordSuccess($provider->sourceId, $nowSec);

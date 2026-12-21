@@ -12,8 +12,10 @@ namespace NetPlayerEpg\Collector;
 use NetPlayerEpg\Database\DatabaseGateway;
 
 /**
- * Remembers, per provider and per address (secrets hidden), what is needed to ask "has it changed?" instead of
- * downloading again. A record is only trusted when a snapshot of that reply is recorded, so a reply that was fetched
+ * Remembers, per provider and per address, what is needed to ask "has it changed?" instead of downloading again.
+ * The record is keyed by a hash of the FULL address (secret values included), so two addresses that differ only in a
+ * secret value (for example two stations' keys) never share a record. Only the redacted address is stored, for display;
+ * a secret never reaches the database, and the hash cannot be turned back into the address. A record is only trusted when a snapshot of that reply is recorded, so a reply that was fetched
  * but never saved cannot cause a later "not modified" with nothing to reuse. Docs: https://www.rfc-editor.org/rfc/rfc9111
  */
 final class HttpCache
@@ -33,15 +35,15 @@ final class HttpCache
 
     /**
      * @param int $sourceId The provider's `sources.id`.
-     * @param string $redactedUrl The address with secrets hidden.
+     * @param string $url The full address as requested (secrets included; it is hashed, never stored).
      * @return CacheEntry|null The record, or null when none.
      */
-    public function find(int $sourceId, string $redactedUrl): ?CacheEntry
+    public function find(int $sourceId, string $url): ?CacheEntry
     {
         // Look up by provider and address hash.
         $row = $this->gateway->fetchOne(
             'SELECT `request_url`, `etag`, `last_modified`, `max_age_until`, `last_snapshot_id`, `last_sha256`, `last_fetched_at` FROM `http_cache` WHERE `source_id` = ? AND `url_hash` = ?',
-            [$sourceId, self::hash($redactedUrl)]
+            [$sourceId, self::hash($url)]
         );
         // None.
         if ($row === null) {
@@ -63,7 +65,8 @@ final class HttpCache
      * Stores the validators and hash of a 200 reply.
      *
      * @param int $sourceId The provider's `sources.id`.
-     * @param string $redactedUrl The address with secrets hidden.
+     * @param string $url The full address as requested (secrets included; it is hashed, never stored).
+     * @param string $redactedUrl The same address with secrets hidden: the only form that is stored.
      * @param string|null $etag The ETag header, or null.
      * @param string|null $lastModified The Last-Modified header, or null.
      * @param int|null $maxAgeUntil Unix seconds until which the copy is fresh, or null.
@@ -72,7 +75,7 @@ final class HttpCache
      *        records its snapshot later with recordSnapshot()).
      * @param int $nowSec Current Unix seconds.
      */
-    public function store(int $sourceId, string $redactedUrl, ?string $etag, ?string $lastModified, ?int $maxAgeUntil, string $sha256, ?int $snapshotId, int $nowSec): void
+    public function store(int $sourceId, string $url, string $redactedUrl, ?string $etag, ?string $lastModified, ?int $maxAgeUntil, string $sha256, ?int $snapshotId, int $nowSec): void
     {
         // An address too long for the column is simply not cached.
         if (strlen($redactedUrl) > self::MAX_URL) {
@@ -83,7 +86,7 @@ final class HttpCache
             'http_cache',
             [
                 'source_id' => $sourceId,
-                'url_hash' => self::hash($redactedUrl),
+                'url_hash' => self::hash($url),
                 'request_url' => $redactedUrl,
                 'etag' => $this->validator($etag, 500),
                 'last_modified' => $this->validator($lastModified, 100),
@@ -101,13 +104,13 @@ final class HttpCache
      * After a 304: the stored copy is still current. Moves the check time and freshness on, and takes a new ETag when sent.
      *
      * @param int $sourceId The provider's `sources.id`.
-     * @param string $redactedUrl The address with secrets hidden.
+     * @param string $url The full address as requested (secrets included; it is hashed, never stored).
      * @param string|null $etag A new ETag from the 304, or null to keep the old one.
      * @param string|null $lastModified A new Last-Modified from the 304, or null to keep the old one.
      * @param int|null $maxAgeUntil New freshness end, or null for none.
      * @param int $nowSec Current Unix seconds.
      */
-    public function refresh(int $sourceId, string $redactedUrl, ?string $etag, ?string $lastModified, ?int $maxAgeUntil, int $nowSec): void
+    public function refresh(int $sourceId, string $url, ?string $etag, ?string $lastModified, ?int $maxAgeUntil, int $nowSec): void
     {
         // What changes always: the check time and the freshness.
         $set = ['max_age_until' => $maxAgeUntil, 'last_fetched_at' => $nowSec];
@@ -121,36 +124,36 @@ final class HttpCache
             $set['last_modified'] = $cleanModified;
         }
         // Write.
-        $this->gateway->update('http_cache', $set, ['source_id' => $sourceId, 'url_hash' => self::hash($redactedUrl)]);
+        $this->gateway->update('http_cache', $set, ['source_id' => $sourceId, 'url_hash' => self::hash($url)]);
     }
 
     /**
      * Records which stored snapshot holds the latest reply. Called by whoever saves the snapshot.
      *
      * @param int $sourceId The provider's `sources.id`.
-     * @param string $redactedUrl The address with secrets hidden.
+     * @param string $url The full address as requested (secrets included; it is hashed, never stored).
      * @param int $snapshotId The snapshot id.
      */
-    public function recordSnapshot(int $sourceId, string $redactedUrl, int $snapshotId): void
+    public function recordSnapshot(int $sourceId, string $url, int $snapshotId): void
     {
         // Point the record at the snapshot.
-        $this->gateway->update('http_cache', ['last_snapshot_id' => $snapshotId], ['source_id' => $sourceId, 'url_hash' => self::hash($redactedUrl)]);
+        $this->gateway->update('http_cache', ['last_snapshot_id' => $snapshotId], ['source_id' => $sourceId, 'url_hash' => self::hash($url)]);
     }
 
     /**
      * Forgets an address (the provider said no-store).
      *
      * @param int $sourceId The provider's `sources.id`.
-     * @param string $redactedUrl The address with secrets hidden.
+     * @param string $url The full address as requested (secrets included; it is hashed, never stored).
      */
-    public function forget(int $sourceId, string $redactedUrl): void
+    public function forget(int $sourceId, string $url): void
     {
         // Delete the record, if any.
-        $this->gateway->delete('http_cache', ['source_id' => $sourceId, 'url_hash' => self::hash($redactedUrl)]);
+        $this->gateway->delete('http_cache', ['source_id' => $sourceId, 'url_hash' => self::hash($url)]);
     }
 
     /**
-     * @param string $url The address with secrets hidden.
+     * @param string $url The full address.
      * @return string Its SHA-256 hash in hex.
      */
     private static function hash(string $url): string

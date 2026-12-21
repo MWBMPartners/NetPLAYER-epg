@@ -510,7 +510,7 @@ abstract class CollectorStateContractTest extends CollectorDbTestCase
         $url = 'https://feed.test.invalid/day?d=1&key=[redacted]';
         self::assertNull($cache->find($this->sourceId, $url));
         $hash = hash('sha256', 'body');
-        $cache->store($this->sourceId, $url, '"abc"', 'Mon, 21 Dec 2026 00:00:00 GMT', self::NOW + 3600, $hash, null, self::NOW);
+        $cache->store($this->sourceId, $url, $url, '"abc"', 'Mon, 21 Dec 2026 00:00:00 GMT', self::NOW + 3600, $hash, null, self::NOW);
         $entry = $cache->find($this->sourceId, $url);
         self::assertNotNull($entry);
         self::assertSame($url, $entry->requestUrl);
@@ -536,8 +536,8 @@ abstract class CollectorStateContractTest extends CollectorDbTestCase
     {
         $cache = new HttpCache($this->gateway);
         $url = 'https://feed.test.invalid/day';
-        $cache->store($this->sourceId, $url, '"one"', null, null, hash('sha256', 'a'), null, self::NOW);
-        $cache->store($this->sourceId, $url, '"two"', null, null, hash('sha256', 'b'), null, self::NOW + 10);
+        $cache->store($this->sourceId, $url, $url, '"one"', null, null, hash('sha256', 'a'), null, self::NOW);
+        $cache->store($this->sourceId, $url, $url, '"two"', null, null, hash('sha256', 'b'), null, self::NOW + 10);
         self::assertSame(1, (int) $this->value('SELECT COUNT(*) FROM `http_cache`'));
         $entry = $cache->find($this->sourceId, $url);
         self::assertNotNull($entry);
@@ -550,7 +550,7 @@ abstract class CollectorStateContractTest extends CollectorDbTestCase
     {
         $cache = new HttpCache($this->gateway);
         $url = 'https://feed.test.invalid/day';
-        $cache->store($this->sourceId, $url, '"one"', 'Mon, 21 Dec 2026 00:00:00 GMT', null, hash('sha256', 'a'), null, self::NOW);
+        $cache->store($this->sourceId, $url, $url, '"one"', 'Mon, 21 Dec 2026 00:00:00 GMT', null, hash('sha256', 'a'), null, self::NOW);
         $cache->refresh($this->sourceId, $url, null, null, self::NOW + 999, self::NOW + 500);
         $entry = $cache->find($this->sourceId, $url);
         self::assertNotNull($entry);
@@ -570,7 +570,7 @@ abstract class CollectorStateContractTest extends CollectorDbTestCase
     {
         $cache = new HttpCache($this->gateway);
         $url = 'https://feed.test.invalid/day';
-        $cache->store($this->sourceId, $url, null, null, null, hash('sha256', 'a'), null, self::NOW);
+        $cache->store($this->sourceId, $url, $url, null, null, null, hash('sha256', 'a'), null, self::NOW);
         $cache->forget($this->sourceId, $url);
         self::assertNull($cache->find($this->sourceId, $url));
         // Forgetting what is not there is fine.
@@ -582,18 +582,18 @@ abstract class CollectorStateContractTest extends CollectorDbTestCase
     {
         $cache = new HttpCache($this->gateway);
         $url = 'https://feed.test.invalid/day';
-        $cache->store($this->sourceId, $url, str_repeat('e', 501), "bad\r\nvalue", null, hash('sha256', 'a'), null, self::NOW);
+        $cache->store($this->sourceId, $url, $url, str_repeat('e', 501), "bad\r\nvalue", null, hash('sha256', 'a'), null, self::NOW);
         $entry = $cache->find($this->sourceId, $url);
         self::assertNotNull($entry);
         self::assertNull($entry->etag);
         self::assertNull($entry->lastModified);
-        $cache->store($this->sourceId, $url, str_repeat('e', 500), str_repeat('m', 100), null, hash('sha256', 'a'), null, self::NOW);
+        $cache->store($this->sourceId, $url, $url, str_repeat('e', 500), str_repeat('m', 100), null, hash('sha256', 'a'), null, self::NOW);
         $kept = $cache->find($this->sourceId, $url);
         self::assertNotNull($kept);
         self::assertSame(500, strlen((string) $kept->etag));
         // Too long for the column: nothing stored.
         $long = 'https://feed.test.invalid/' . str_repeat('x', 2000);
-        $cache->store($this->sourceId, $long, null, null, null, hash('sha256', 'a'), null, self::NOW);
+        $cache->store($this->sourceId, $long, $long, null, null, null, hash('sha256', 'a'), null, self::NOW);
         self::assertNull($cache->find($this->sourceId, $long));
     }
 

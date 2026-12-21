@@ -35,14 +35,12 @@ final class StepRunner
      * @param PoliteFetcher $fetcher  The polite fetcher.
      * @param SnapshotStore $store    Where replies are kept.
      * @param HttpCache     $cache    The conditional-request cache.
-     * @param Redactor      $redactor Hides secrets in addresses.
      * @param MilliClock    $clock    Time.
      */
     public function __construct(
         private readonly PoliteFetcher $fetcher, // polite fetcher
         private readonly SnapshotStore $store, // snapshots
         private readonly HttpCache $cache, // cache
-        private readonly Redactor $redactor, // secret hiding
         private readonly MilliClock $clock // time
     ) {
     }
@@ -123,7 +121,7 @@ final class StepRunner
             $body
         );
         // Point the cache at it, so the next identical reply is recognised.
-        $this->cache->recordSnapshot($provider->sourceId, $this->redactor->url($step->url, $provider->policy->redactParams), $snapshot->id);
+        $this->cache->recordSnapshot($provider->sourceId, $step->url, $snapshot->id);
         return ['body' => $body, 'id' => $snapshot->id];
     }
 
@@ -141,7 +139,7 @@ final class StepRunner
             return $this->store->read($snapshotId);
         } catch (SnapshotException) {
             // Forget the cache entry so the next try asks the provider for a whole new copy.
-            $this->cache->forget($provider->sourceId, $this->redactor->url($step->url, $provider->policy->redactParams));
+            $this->cache->forget($provider->sourceId, $step->url);
             return JobResult::retryLater('The stored copy of a cached reply was missing or damaged.', $this->clock->now() + 1);
         }
     }

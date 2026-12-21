@@ -29,6 +29,11 @@ final class FakeTransport implements HttpTransport
     public array $requests = [];
 
     /**
+     * @var \Closure|null Called with the request after each reply is chosen, so a test can change the world "during" a request.
+     */
+    public ?\Closure $onSend = null;
+
+    /**
      * @param FakeMilliClock $clock Clock advanced by each reply's pretend duration.
      */
     public function __construct(private readonly FakeMilliClock $clock) // clock to advance
@@ -69,6 +74,10 @@ final class FakeTransport implements HttpTransport
         // A scripted failure is thrown.
         if ($reply->failure !== null) {
             throw $reply->failure;
+        }
+        // A test may change something (a switch, say) while this request is "in flight".
+        if ($this->onSend !== null) {
+            ($this->onSend)($request);
         }
         // Otherwise answer.
         return $reply->toReply();

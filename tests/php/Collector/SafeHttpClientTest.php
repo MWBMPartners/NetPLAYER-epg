@@ -838,4 +838,48 @@ final class SafeHttpClientTest extends TestCase
         $this->client()->get(new OutboundRequest('https://feed.test.invalid:8443/a'), $policy, $this->farDeadline());
         self::assertSame(8443, $this->transport->requests[0]->port);
     }
+
+    /**
+     * One hop sends one request only: a redirect is handed back as the next request, not followed.
+     */
+    public function testHopSendsOneRequestAndHandsBackTheNext(): void
+    {
+        $this->transport->script('https://feed.test.invalid/a?apikey=SECRET1', $this->redirect('/b?apikey=SECRET1', 301));
+        $request = new OutboundRequest('https://feed.test.invalid/a?apikey=SECRET1', ['Accept' => 'application/xml', 'If-None-Match' => '"x"']);
+        $result = $this->client()->hop($request, $this->policy(), $this->farDeadline());
+        self::assertCount(1, $this->transport->requests);
+        self::assertSame(301, $result->reply->status);
+        self::assertNotNull($result->next);
+        self::assertSame('https://feed.test.invalid/b?apikey=SECRET1', $result->next->url);
+        // Conditional headers do not go to the next hop; Accept does.
+        self::assertSame(['Accept' => 'application/xml'], $result->next->headers);
+        // The permanent target is reported with secrets hidden.
+        self::assertNotNull($result->permanentTo);
+        self::assertStringNotContainsString('SECRET1', $result->permanentTo);
+        self::assertStringNotContainsString('SECRET1', $result->reply->finalUrl);
+    }
+
+    /**
+     * A reply that is not a redirect has no next request.
+     */
+    public function testHopWithoutRedirectHasNoNext(): void
+    {
+        $this->transport->script('https://feed.test.invalid/a', new FakeReply(200, [], 'data', self::IP_MAIN));
+        $result = $this->client()->hop(new OutboundRequest('https://feed.test.invalid/a'), $this->policy(), $this->farDeadline());
+        self::assertNull($result->next);
+        self::assertSame('data', $result->reply->body);
+    }
+
+    /**
+     * The hop limit counts the hops already followed: the redirect after the third is refused, the safety rules still apply.
+     */
+    public function testHopLimitAndSafetyRulesStillApply(): void
+    {
+        $this->transport->script('https://feed.test.invalid/a', $this->redirect('/b'));
+        $this->assertRefused('too_many_redirects', fn () => $this->client()->hop(new OutboundRequest('https://feed.test.invalid/a'), $this->policy(), $this->farDeadline(), 3));
+        // A hop to an unlisted host is refused before anything is sent.
+        $before = count($this->transport->requests);
+        $this->assertRefused('host_not_allowed', fn () => $this->client()->hop(new OutboundRequest('https://elsewhere.test.invalid/a'), $this->policy(), $this->farDeadline(), 1));
+        self::assertCount($before, $this->transport->requests);
+    }
 }

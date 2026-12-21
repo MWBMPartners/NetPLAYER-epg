@@ -1123,4 +1123,128 @@ abstract class PoliteFetcherContractTest extends CollectorDbTestCase
         self::assertSame(1, $this->sent());
         self::assertSame($level, (int) $this->stateValue('budget_milli'));
     }
+
+    // ---- cache key, redirect hops (Codex review findings 1 to 3) ----------------------------------------------------
+
+    /** Two addresses that differ only in a hidden secret value are two cache records: one never reuses the other's copy. */
+    public function testCacheKeySeparatesAddressesThatDifferOnlyInASecret(): void
+    {
+        $urlA = 'https://feed.test.invalid/guide/day1?apikey=station-a&d=1';
+        $urlB = 'https://feed.test.invalid/guide/day1?apikey=station-b&d=1';
+        $this->transport->script($urlA, $this->ok('<guide>A</guide>'));
+        $this->transport->script($urlB, $this->ok('<guide>B</guide>'));
+        $first = $this->fetch(false, $urlA);
+        self::assertSame('<guide>A</guide>', $first->body);
+        // A saved copy exists for station A, and it is still inside the sharing window.
+        $snapshotA = $this->saveSnapshot($urlA);
+        $second = $this->fetch(false, $urlB);
+        self::assertSame(OutcomeKind::Ok, $second->kind);
+        self::assertSame('<guide>B</guide>', $second->body);
+        self::assertSame(2, $this->sent());
+        self::assertSame(2, (int) $this->gateway->fetchValue('SELECT COUNT(*) FROM `http_cache`'));
+        // The same address again still finds its own record.
+        $again = $this->cache->find($this->sourceId, $urlA);
+        self::assertNotNull($again);
+        self::assertSame($snapshotA, $again->lastSnapshotId);
+        // No secret value reaches the cache or the audit trail.
+        $dump = json_encode([
+            $this->gateway->fetchAll('SELECT * FROM `http_cache`'),
+            $this->gateway->fetchAll('SELECT * FROM `audit_log`'),
+        ]);
+        self::assertIsString($dump);
+        self::assertStringNotContainsString('station-a', $dump);
+        self::assertStringNotContainsString('station-b', $dump);
+        self::assertStringContainsString('[redacted]', $dump);
+    }
+
+    /** A redirect from an allowed path to a path robots.txt forbids is refused, and the forbidden path is never requested. */
+    public function testRedirectToRobotsDisallowedPathIsRefused(): void
+    {
+        $this->robots->recordReply(self::HOST, 200, "User-agent: *\nDisallow: /private\n", $this->clock->now());
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['https://feed.test.invalid/private/guide']]));
+        $this->transport->script('https://feed.test.invalid/private/guide', $this->ok());
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Refused, $outcome->kind);
+        self::assertSame('robots', $outcome->reason);
+        self::assertSame(1, $this->sent());
+        self::assertSame(self::DATA, $this->transport->requests[0]->url);
+    }
+
+    /** A redirect to an allowed path is still followed. */
+    public function testRedirectToAllowedPathIsFollowed(): void
+    {
+        $this->robots->recordReply(self::HOST, 200, "User-agent: *\nDisallow: /private\n", $this->clock->now());
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['/guide/day1-moved']]));
+        $this->transport->script('https://feed.test.invalid/guide/day1-moved', $this->ok('<guide>moved</guide>'));
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Ok, $outcome->kind);
+        self::assertSame('<guide>moved</guide>', $outcome->body);
+        self::assertSame(2, $this->sent());
+    }
+
+    /** A redirect to a host that is not on the provider's list is refused with nothing sent to it. */
+    public function testRedirectToUnlistedHostIsRefused(): void
+    {
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['https://other.test.invalid/guide']]));
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Refused, $outcome->kind);
+        self::assertSame('host_not_allowed', $outcome->reason);
+        self::assertSame(1, $this->sent());
+    }
+
+    /** More redirects than the limit of three are refused, as before. */
+    public function testTooManyRedirectsStillRefused(): void
+    {
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['/r1']]));
+        $this->transport->script('https://feed.test.invalid/r1', $this->reply(302, ['location' => ['/r2']]));
+        $this->transport->script('https://feed.test.invalid/r2', $this->reply(302, ['location' => ['/r3']]));
+        $this->transport->script('https://feed.test.invalid/r3', $this->reply(302, ['location' => ['/r4']]));
+        $this->transport->script('https://feed.test.invalid/r4', $this->ok());
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Refused, $outcome->kind);
+        self::assertSame('too_many_redirects', $outcome->reason);
+        self::assertSame(4, $this->sent());
+    }
+
+    /** A provider switched off while the first hop is in flight gets no further request. */
+    public function testSwitchedOffBetweenRedirectHopsStopsTheChain(): void
+    {
+        $path = $this->folder . DIRECTORY_SEPARATOR . 'disabled-providers.txt';
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['/guide/next']]));
+        $this->transport->script('https://feed.test.invalid/guide/next', $this->ok());
+        $this->transport->onSend = static function () use ($path): void {
+            file_put_contents($path, "prov-a\n");
+        };
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Deferred, $outcome->kind);
+        self::assertSame('switched_off', $outcome->reason);
+        self::assertSame(1, $this->sent());
+    }
+
+    /** Every redirect hop takes a budget token and waits the provider's gap like any other request. */
+    public function testRedirectHopsAreBudgetedAndPaced(): void
+    {
+        $this->build(2, 2000, 2);
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['/guide/next']]));
+        $this->transport->script('https://feed.test.invalid/guide/next', $this->ok());
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Ok, $outcome->kind);
+        // The second hop waited out the gap after the first.
+        self::assertCount(1, $this->sleeper->calls);
+        self::assertGreaterThanOrEqual(2000, $this->sleeper->calls[0]);
+        // Both tokens are used, so another request has none.
+        self::assertSame('budget', $this->fetch()->reason);
+    }
+
+    /** With the budget gone after the first hop, the redirect is not followed. */
+    public function testBudgetStopsRedirectChain(): void
+    {
+        $this->build(2, 0, 1);
+        $this->transport->script(self::DATA, $this->reply(302, ['location' => ['/guide/next']]));
+        $this->transport->script('https://feed.test.invalid/guide/next', $this->ok());
+        $outcome = $this->fetch();
+        self::assertSame(OutcomeKind::Deferred, $outcome->kind);
+        self::assertSame('budget', $outcome->reason);
+        self::assertSame(1, $this->sent());
+    }
 }

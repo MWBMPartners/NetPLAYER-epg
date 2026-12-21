@@ -152,7 +152,7 @@ final class CollectorFactory
         }
         $mappings = new ChannelMappingLookup($this->gateway);
         $ingestor = new DayIngestor(new ParsedDayValidator($catalogOfFields), $writer, $this->gateway, $settings);
-        $runner = new StepRunner($fetcher, $store, $cache, $redactor, $clock);
+        $runner = new StepRunner($fetcher, $store, $cache, $clock);
         $fetchState = new FetchStateStore($this->gateway);
         $finder = new GapFinder($this->gateway, $queue, $settings, $registry, new ResolvedAiringRepository($this->gateway, $clock));
         $handlers = [

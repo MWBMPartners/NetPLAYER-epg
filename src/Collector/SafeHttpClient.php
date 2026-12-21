@@ -74,6 +74,56 @@ final class SafeHttpClient
     {
         // The call's start time, for the total duration.
         $startedMs = $this->clock->nowMs();
+        // The request for this hop, and the hops followed so far.
+        $current = $request;
+        $hops = 0;
+        // The first permanent (301 or 308) target, redacted.
+        $permanentTo = null;
+        // Go hop by hop; every path out returns or throws.
+        while (true) {
+            $result = $this->hop($current, $policy, $deadlineMs, $hops);
+            // Remember the first permanent move, for the dashboard.
+            if ($permanentTo === null) {
+                $permanentTo = $result->permanentTo;
+            }
+            // Not a redirect: this is the answer.
+            if ($result->next === null) {
+                return new HttpReply(
+                    $result->reply->status,
+                    $result->reply->headers,
+                    $result->reply->body,
+                    $result->reply->finalUrl,
+                    $result->reply->primaryIp,
+                    $hops,
+                    $permanentTo,
+                    $this->clock->nowMs() - $startedMs
+                );
+            }
+            // Next hop.
+            $current = $result->next;
+            $hops++;
+        }
+    }
+
+    /**
+     * Sends exactly ONE hop and never follows a redirect. A caller that wants to apply its own rules between hops
+     * (switches, pacing, robots.txt, budget) calls this in a loop. Every safety check of get() applies to the hop: URL
+     * rules, host list, public addresses only, pinned connection, size cap, header rules, credentials only to listed
+     * https hosts. A redirect reply is validated here (one Location, https or same-origin path, hop limit) and handed
+     * back as the next request, with If-* headers dropped and, for another origin, only Accept headers kept.
+     *
+     * @param OutboundRequest $request This hop's request (the first one, or a `next` from an earlier HopResult).
+     * @param HostPolicy $policy The provider's limits.
+     * @param int $deadlineMs Unix milliseconds by which the whole call (all hops) must be over.
+     * @param int $hopIndex How many redirect hops were followed before this one (0 for the caller's own request).
+     * @return HopResult The reply, and the next request when it was a redirect.
+     * @throws RequestRefused When a safety rule refuses the hop, or a redirect is not allowed (permanent).
+     * @throws TransportFailed When the transfer fails or the deadline leaves no time (may be retryable).
+     */
+    public function hop(OutboundRequest $request, HostPolicy $policy, int $deadlineMs, int $hopIndex = 0): HopResult
+    {
+        // The hop's start time.
+        $startedMs = $this->clock->nowMs();
         // Redirect limit: the setting, never above 3.
         $maxRedirects = $policy->effectiveMaxRedirects();
         // Body cap: the lower of the policy's and the request's.
@@ -82,85 +132,77 @@ final class SafeHttpClient
         if ($request->maxBytes !== null && $request->maxBytes < $maxBytes) {
             $maxBytes = $request->maxBytes;
         }
-        // Check the caller's own headers once, up front.
+        // Check the caller's own headers (a later hop's headers are a subset, so this is cheap and safe).
         $this->checkHeaders($request);
-        // Headers carried from hop to hop. They only ever shrink.
-        $carried = $request->headers;
-        // The URL for this hop.
-        $url = $request->url;
-        // Redirect hops followed so far.
-        $hops = 0;
-        // The first permanent (301 or 308) target, redacted.
-        $permanentTo = null;
-        // Go hop by hop; every path out returns or throws.
-        while (true) {
-            // Rule 1: URL checks.
-            $parsed = UrlPolicy::check($url, $policy->httpHosts, $policy->extraPorts);
-            // Rule 2: the host must be exactly on the list (the parsed host is lower case).
-            if (!in_array($parsed->host, $policy->hosts, true)) {
-                throw new RequestRefused('host_not_allowed', 'The host is not on the provider\'s allowed list.');
-            }
-            // Rule 3: resolve, and refuse if any address is not public. Pick the address to connect to.
-            $ip = $this->pickAddress($parsed->host);
-            // Time left for this hop, after the reserve.
-            $remainingMs = $deadlineMs - $this->clock->nowMs() - self::DEADLINE_RESERVE_MS;
-            // No time left: stop before sending anything. A later run may have time.
-            if ($remainingMs < 1) {
-                throw new TransportFailed(TransportFailed::TIMEOUT, true, 'The deadline leaves no time for the request.');
-            }
-            // Whole-transfer limit: the policy's, shortened by the deadline.
-            $totalMs = min($policy->requestTimeoutMs, $remainingMs);
-            // Connect limit: never longer than the whole transfer.
-            $connectMs = min($policy->connectTimeoutMs, $totalMs);
-            // Build the headers for this hop.
-            $headers = $this->hopHeaders($request, $policy, $parsed, $carried, $hops === 0);
-            // Plain http is allowed only for listed hosts (UrlPolicy already enforced this).
-            $allowHttp = $parsed->scheme === 'http' && in_array($parsed->host, $policy->httpHosts, true);
-            // The checked, pinned request.
-            $pinned = new PinnedRequest('GET', $parsed->toString(), $parsed->host, $parsed->port, $ip, $headers, $connectMs, $totalMs, $maxBytes, $allowHttp);
-            // Send it. TransportFailed passes straight up.
-            $reply = $this->transport->send($pinned);
-            // Rule 4: the transfer must have used the address we checked.
-            if (!$this->sameAddress($reply->primaryIp, $ip)) {
-                throw new RequestRefused('ip_mismatch', 'The connection used a different address from the one checked.');
-            }
-            // A body that hit the size cap (or somehow exceeds it) is never returned.
-            if ($reply->sizeCapAborted || strlen($reply->body) > $maxBytes) {
-                throw new TransportFailed(TransportFailed::SIZE_CAP, false, 'The reply was bigger than the size cap.');
-            }
-            // Not a redirect: this is the answer.
-            if (!in_array($reply->status, self::REDIRECT_STATUSES, true)) {
-                return new HttpReply(
-                    $reply->status,
-                    $reply->headers,
-                    $reply->body,
-                    $this->redactor->url($parsed->toString(), $policy->redactParams),
-                    $reply->primaryIp,
-                    $hops,
-                    $permanentTo,
-                    $this->clock->nowMs() - $startedMs
-                );
-            }
-            // Rule 5: one more hop than allowed is refused.
-            if ($hops >= $maxRedirects) {
-                throw new RequestRefused('too_many_redirects', 'The request was redirected more times than allowed.');
-            }
-            // Work out the next URL from the one Location header.
-            $next = $this->nextUrl($reply, $parsed);
-            // Remember the first permanent move, for the dashboard.
-            if (($reply->status === 301 || $reply->status === 308) && $permanentTo === null) {
-                $permanentTo = $this->redactor->url($next, $policy->redactParams);
-            }
-            // A redirect target is a different resource: conditional headers never go along.
-            $carried = $this->dropConditional($carried);
-            // Different host, port or scheme: only plain Accept headers go along.
-            if (!$this->sameOrigin($parsed, $next)) {
-                $carried = $this->keepAcceptOnly($carried);
-            }
-            // Next hop.
-            $url = $next;
-            $hops++;
+        // Rule 1: URL checks.
+        $parsed = UrlPolicy::check($request->url, $policy->httpHosts, $policy->extraPorts);
+        // Rule 2: the host must be exactly on the list (the parsed host is lower case).
+        if (!in_array($parsed->host, $policy->hosts, true)) {
+            throw new RequestRefused('host_not_allowed', 'The host is not on the provider\'s allowed list.');
         }
+        // Rule 3: resolve, and refuse if any address is not public. Pick the address to connect to.
+        $ip = $this->pickAddress($parsed->host);
+        // Time left for this hop, after the reserve.
+        $remainingMs = $deadlineMs - $this->clock->nowMs() - self::DEADLINE_RESERVE_MS;
+        // No time left: stop before sending anything. A later run may have time.
+        if ($remainingMs < 1) {
+            throw new TransportFailed(TransportFailed::TIMEOUT, true, 'The deadline leaves no time for the request.');
+        }
+        // Whole-transfer limit: the policy's, shortened by the deadline.
+        $totalMs = min($policy->requestTimeoutMs, $remainingMs);
+        // Connect limit: never longer than the whole transfer.
+        $connectMs = min($policy->connectTimeoutMs, $totalMs);
+        // Build the headers for this hop.
+        $headers = $this->hopHeaders($request, $policy, $parsed, $request->headers, $hopIndex === 0);
+        // Plain http is allowed only for listed hosts (UrlPolicy already enforced this).
+        $allowHttp = $parsed->scheme === 'http' && in_array($parsed->host, $policy->httpHosts, true);
+        // The checked, pinned request.
+        $pinned = new PinnedRequest('GET', $parsed->toString(), $parsed->host, $parsed->port, $ip, $headers, $connectMs, $totalMs, $maxBytes, $allowHttp);
+        // Send it. TransportFailed passes straight up.
+        $reply = $this->transport->send($pinned);
+        // Rule 4: the transfer must have used the address we checked.
+        if (!$this->sameAddress($reply->primaryIp, $ip)) {
+            throw new RequestRefused('ip_mismatch', 'The connection used a different address from the one checked.');
+        }
+        // A body that hit the size cap (or somehow exceeds it) is never returned.
+        if ($reply->sizeCapAborted || strlen($reply->body) > $maxBytes) {
+            throw new TransportFailed(TransportFailed::SIZE_CAP, false, 'The reply was bigger than the size cap.');
+        }
+        // This hop's reply, with the address hidden.
+        $hopReply = new HttpReply(
+            $reply->status,
+            $reply->headers,
+            $reply->body,
+            $this->redactor->url($parsed->toString(), $policy->redactParams),
+            $reply->primaryIp,
+            0,
+            null,
+            $this->clock->nowMs() - $startedMs
+        );
+        // Not a redirect: this is the answer.
+        if (!in_array($reply->status, self::REDIRECT_STATUSES, true)) {
+            return new HopResult($hopReply, null, null);
+        }
+        // Rule 5: one more hop than allowed is refused.
+        if ($hopIndex >= $maxRedirects) {
+            throw new RequestRefused('too_many_redirects', 'The request was redirected more times than allowed.');
+        }
+        // Work out the next URL from the one Location header.
+        $next = $this->nextUrl($reply, $parsed);
+        // The first permanent move is reported, with secrets hidden.
+        $permanentTo = null;
+        if ($reply->status === 301 || $reply->status === 308) {
+            $permanentTo = $this->redactor->url($next, $policy->redactParams);
+        }
+        // A redirect target is a different resource: conditional headers never go along.
+        $carried = $this->dropConditional($request->headers);
+        // Different host, port or scheme: only plain Accept headers go along.
+        if (!$this->sameOrigin($parsed, $next)) {
+            $carried = $this->keepAcceptOnly($carried);
+        }
+        // The next request: same credential names (the next hop decides whether they may be sent), caps and types.
+        $nextRequest = new OutboundRequest($next, $carried, $request->credentialHeaders, $request->expectedTypes, $request->maxBytes);
+        return new HopResult($hopReply, $nextRequest, $permanentTo);
     }
 
     /**
