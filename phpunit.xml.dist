@@ -19,6 +19,7 @@
             <exclude>tests/php/Collector/CollectorStateContractTest.php</exclude>
             <exclude>tests/php/Collector/PoliteFetcherContractTest.php</exclude>
             <exclude>tests/php/Collector/GapFinderContractTest.php</exclude>
+            <exclude>tests/php/Legacy/LegacyImporterContractTest.php</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

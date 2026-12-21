@@ -18,3 +18,7 @@ _sql/_legacy/
 !/storage/locks/.gitkeep
 /storage/database/*
 !/storage/database/.gitkeep
+/storage/logos/*
+!/storage/logos/.gitkeep
+/storage/snapshots/*
+!/storage/snapshots/.gitkeep
