@@ -173,5 +173,5 @@ jobs:
           tools: composer
           coverage: none
       - run: composer install --no-interaction --prefer-dist
-      - name: Run the database tests (SQLite and the live server)
-        run: vendor/bin/phpunit tests/php/Database
+      - name: Run the whole suite with the live server available
+        run: vendor/bin/phpunit
