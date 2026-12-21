@@ -382,20 +382,24 @@ final class JobQueue
             $firstTry = $notBefore;
         }
         $key = $spec->dedupeKey();
+        // MySQL / MariaDB: take a row lock on the provider's `sources` row FIRST, before any read. Another enqueue
+        // for the same provider waits here until this transaction ends, so every read below (the duplicate check
+        // and the count) is a locking read that sees all committed rows, not an older snapshot (issue #101).
+        // SQLite: the transaction began with BEGIN IMMEDIATE, so this connection is the only writer until it ends.
+        // Docs: https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html
+        $locking = $db->engine() === Engine::MySql;
+        if ($locking) {
+            $db->fetchValue('SELECT `id` FROM `sources` WHERE `id` = ? FOR UPDATE', [$spec->sourceId]);
+        }
         // An open job with this key (queued or running) means the work is already in hand.
-        $existing = $this->findOpen($db, $key);
+        $existing = $this->findOpen($db, $key, $locking);
         if ($existing !== null) {
             return $this->bump($db, $existing, $spec, $now);
         }
-        // Refuse when the provider already has too many queued jobs (threat model T6, issue #101). The count and the
-        // insert must not be split by another writer, or two writers could both see room for one more:
-        // - SQLite: the transaction began with BEGIN IMMEDIATE, so this connection is the only writer until it ends.
-        // - MySQL / MariaDB: take a row lock on the provider's `sources` row first. Another enqueue for the same
-        //   provider waits there until this transaction ends, and the locking read below sees every committed row
-        //   (a plain read could use an older snapshot). Docs: https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html
+        // Refuse when the provider already has too many queued jobs (threat model T6, issue #101). The lock taken
+        // above keeps the count and the insert together, so two writers cannot both see room for one more.
         $countSql = 'SELECT COUNT(*) FROM `jobs` WHERE `source_id` = ? AND `status` = ?';
-        if ($db->engine() === Engine::MySql) {
-            $db->fetchValue('SELECT `id` FROM `sources` WHERE `id` = ? FOR UPDATE', [$spec->sourceId]);
+        if ($locking) {
             $countSql .= ' FOR UPDATE';
         }
         $max = $this->settings->getInt('collector.max_queued_per_source');
@@ -424,7 +428,7 @@ final class JobQueue
             if ($e->kind() !== ConstraintViolationException::KIND_UNIQUE) {
                 throw $e; // a missing provider or channel is a real error
             }
-            $raced = $this->findOpen($db, $key);
+            $raced = $this->findOpen($db, $key, $locking);
             if ($raced === null) {
                 throw $e;
             }
@@ -436,11 +440,16 @@ final class JobQueue
     /**
      * @param DatabaseGateway $db  The transaction's gateway.
      * @param string          $key The dedupe key.
+     * @param bool            $locking True on MySQL / MariaDB: read the latest committed row, not an older snapshot.
      * @return Job|null The open job with that key.
      */
-    private function findOpen(DatabaseGateway $db, string $key): ?Job
+    private function findOpen(DatabaseGateway $db, string $key, bool $locking = false): ?Job
     {
-        $row = $db->fetchOne('SELECT ' . self::COLUMNS . ' FROM `jobs` WHERE `dedupe_key` = ?', [$key]);
+        $sql = 'SELECT ' . self::COLUMNS . ' FROM `jobs` WHERE `dedupe_key` = ?';
+        if ($locking) {
+            $sql .= ' FOR UPDATE';
+        }
+        $row = $db->fetchOne($sql, [$key]);
         if ($row === null) {
             return null;
         }
