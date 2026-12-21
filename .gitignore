@@ -4,3 +4,5 @@ __pycache__/
 
 # Legacy database exports (large, contain personal data) - never commit
 _sql/_legacy/
+/vendor/
+/.phpunit.cache/

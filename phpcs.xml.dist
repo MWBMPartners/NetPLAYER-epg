@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- PHP_CodeSniffer rules (B7.2). PSR-12 base; the project's "full form, no shorthand" rules
+     are enforced by cross-LLM review plus the sniffs below where they exist.
+     Docs: https://github.com/PHPCSStandards/PHP_CodeSniffer/wiki -->
+<ruleset name="NetPLAYER EPG">
+    <rule ref="PSR12">
+        <!-- Standard B1 requires a comment on every line, so long lines are expected. -->
+        <exclude name="Generic.Files.LineLength"/>
+        <!-- Standard B1 requires a file-header comment straight after the opening tag. -->
+        <exclude name="PSR12.Files.FileHeader"/>
+    </rule>
+    <rule ref="PSR1.Files.SideEffects">
+        <!-- Command-line scripts in bin/ declare functions and then run them; that is intended. -->
+        <exclude-pattern>bin/*</exclude-pattern>
+    </rule>
+    <file>bin</file>
+    <file>src</file>
+    <file>tests/php</file>
+    <arg name="extensions" value="php"/>
+    <arg value="p"/>
+</ruleset>

@@ -15,4 +15,15 @@ updates:
       all-actions-security:
         applies-to: security-updates
         patterns: ['*']
-  # The composer ecosystem is added when composer.json exists (issue #24 onwards).
+  - package-ecosystem: composer # PHP dependencies (composer.json)
+    directory: /
+    target-branch: alpha
+    schedule:
+      interval: weekly
+    groups:
+      all-composer:
+        applies-to: version-updates
+        patterns: ['*']
+      all-composer-security:
+        applies-to: security-updates
+        patterns: ['*']

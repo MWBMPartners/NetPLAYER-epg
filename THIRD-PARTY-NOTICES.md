@@ -12,7 +12,16 @@ Every outside component, specification or source this project uses or draws on, 
 
 ## PHP and JavaScript dependencies
 
-None yet. When `composer.json` or a JavaScript package file appears, list each package here with its version, licence and copyright holder, and add the automated licence check (issue #15).
+Development tools only (installed with `composer install`, never shipped to the server). Production code has no third-party packages yet.
+
+| Package | Licence | Used for |
+|---|---|---|
+| phpunit/phpunit 12 and its sebastian/*, phar-io/*, phpunit/* helpers | BSD-3-Clause | Tests |
+| phpstan/phpstan 2 | MIT | Static analysis |
+| squizlabs/php_codesniffer 3 | BSD-3-Clause | Code style |
+| nikic/php-parser 5 | BSD-3-Clause | Used by PHPUnit and PHPStan |
+
+The licence check (`bin/check-licences.php`, run in CI) fails if any installed package uses a licence outside the approved list below.
 
 ## Licences we accept without asking
 

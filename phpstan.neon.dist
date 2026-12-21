@@ -1,0 +1,8 @@
+# PHPStan settings (B7.2.4). The level is raised over time; start strict.
+# Docs: https://phpstan.org/config-reference
+parameters:
+    level: 8
+    paths:
+        - bin
+        - src
+        - tests/php

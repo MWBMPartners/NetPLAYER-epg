@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PHPUnit settings. Docs: https://docs.phpunit.de/en/12.0/configuration.html -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         failOnWarning="true"
+         failOnRisky="true">
+    <testsuites>
+        <testsuite name="php">
+            <directory>tests/php</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
