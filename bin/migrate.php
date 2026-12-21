@@ -29,12 +29,12 @@ use NetPlayerEpg\Database\Migration\MigrationException;
 use NetPlayerEpg\Database\Migration\MigrationRunner;
 use NetPlayerEpg\Database\SystemClock;
 
-require dirname(__DIR__) . '/vendor/autoload.php'; // Composer autoloader
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php'; // Composer autoloader
 
 $root = dirname(__DIR__); // repository root
 $command = ''; // status, up, verify or down
 $to = null; // down target
-$configPath = $root . '/config/database.php'; // default config
+$configPath = $root . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'database.php'; // default config
 $arguments = []; // command-line words after the script name
 if (isset($_SERVER['argv']) && is_array($_SERVER['argv'])) {
     foreach (array_slice($_SERVER['argv'], 1) as $word) {
@@ -76,7 +76,7 @@ if (isset($config['migrate']) && is_array($config['migrate'])) {
     $config = array_replace($config, $config['migrate']); // the migration account's settings win
 }
 unset($config['migrate']); // not a driver setting
-$schemaText = file_get_contents($root . '/_sql/schema/schema.json'); // the structure the files must produce
+$schemaText = file_get_contents($root . DIRECTORY_SEPARATOR . '_sql' . DIRECTORY_SEPARATOR . 'schema' . DIRECTORY_SEPARATOR . 'schema.json'); // the structure the files must produce
 $schema = [];
 if ($schemaText !== false) {
     $decoded = json_decode($schemaText, true);
@@ -87,7 +87,7 @@ if ($schemaText !== false) {
 try {
     $clock = new SystemClock();
     $gateway = GatewayFactory::fromConfig($config, null, null, $clock); // connects
-    $runner = new MigrationRunner($gateway, $clock, $root . '/_sql/migrations', $root . '/storage/locks/migrate.lock', $schema);
+    $runner = new MigrationRunner($gateway, $clock, $root . DIRECTORY_SEPARATOR . '_sql' . DIRECTORY_SEPARATOR . 'migrations', $root . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'locks' . DIRECTORY_SEPARATOR . 'migrate.lock', $schema);
     $problems = []; // structure differences to report
     if ($command === 'status') {
         foreach ($runner->status() as $row) {

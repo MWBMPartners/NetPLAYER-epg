@@ -15,9 +15,9 @@ declare(strict_types=1);
 
 use NetPlayerEpg\Database\Migration\MigrationChecker;
 
-require dirname(__DIR__) . '/vendor/autoload.php'; // Composer autoloader
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php'; // Composer autoloader
 
-$directory = dirname(__DIR__) . '/_sql/migrations'; // default folder
+$directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . '_sql' . DIRECTORY_SEPARATOR . 'migrations'; // default folder
 $base = null; // git ref to compare with
 $arguments = []; // command-line words after the script name
 if (isset($_SERVER['argv']) && is_array($_SERVER['argv'])) {
