@@ -125,3 +125,53 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: composer audit
       - run: composer licenses --format=json | php bin/check-licences.php
+
+  database:
+    # The database layer against REAL MySQL 8.4 and MariaDB 11.4 servers on every PHP version
+    # (issue #24, B8). NPE_REQUIRE_DB=1 turns "no database available" from a skip into a failure,
+    # so this job cannot pass by silently skipping. The password is a throwaway for this one
+    # disposable CI container; it protects nothing.
+    name: Database (${{ matrix.engine }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+        engine: [mysql, mariadb]
+        include:
+          # Images are pinned by digest (B11.6), not by a moving tag.
+          - engine: mysql
+            image: mysql@sha256:a0225d1ea6631c8bc2385dc4c2faba17bbf1834ecf369e1659a9a382bd8d5dd7 # mysql:8.4
+          - engine: mariadb
+            image: mariadb@sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620 # mariadb:11.4
+    services:
+      db:
+        image: ${{ matrix.image }}
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ROOT_PASSWORD: ci-throwaway-password
+          MARIADB_ROOT_PASSWORD: ci-throwaway-password
+          MYSQL_DATABASE: npe_test
+          MARIADB_DATABASE: npe_test
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized || mysqladmin ping -h 127.0.0.1 -uroot -pci-throwaway-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      NPE_REQUIRE_DB: '1'
+      NPE_TEST_MYSQL_HOST: 127.0.0.1
+      NPE_TEST_MYSQL_PORT: '3306'
+      NPE_TEST_MYSQL_USER: root
+      NPE_TEST_MYSQL_PASSWORD: ci-throwaway-password
+      NPE_TEST_MYSQL_DATABASE: npe_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, sqlite3
+          tools: composer
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - name: Run the database tests (SQLite and the live server)
+        run: vendor/bin/phpunit tests/php/Database
